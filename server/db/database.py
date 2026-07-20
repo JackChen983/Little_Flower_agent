@@ -70,6 +70,18 @@ async def _ensure_compatibility_columns(connection) -> None:
     )
     await _ensure_column(
         connection,
+        table_name="messages",
+        column_name="status",
+        definition="VARCHAR NOT NULL DEFAULT 'done'",
+    )
+    await _ensure_column(
+        connection,
+        table_name="messages",
+        column_name="plan_card_json",
+        definition="TEXT",
+    )
+    await _ensure_column(
+        connection,
         table_name="diaries",
         column_name="user_id",
         definition="INTEGER NOT NULL DEFAULT 1",

@@ -20,7 +20,7 @@ class MockChatRepository implements ChatRepository {
 
   @override
   /// 恢复当前会话，没有历史时自动创建默认会话。
-  String restoreCurrentSessionId() {
+  Future<String> restoreCurrentSessionId() async {
     final sessions = _loadSessions();
     if (sessions.isEmpty) {
       final sessionId = _createDefaultSession();
@@ -41,12 +41,12 @@ class MockChatRepository implements ChatRepository {
   }
 
   @override
-  List<ChatSessionSummary> listSessions() {
+  Future<List<ChatSessionSummary>> listSessions() async {
     return _loadSessions();
   }
 
   @override
-  List<Message> restoreMessages(String sessionId) {
+  Future<List<Message>> restoreMessages(String sessionId) async {
     if (_cachedMessages.containsKey(sessionId)) {
       return _cachedMessages[sessionId]!;
     }

@@ -9,6 +9,7 @@ from api.deps import protected_db
 from core.llm import LLMRequestError
 from schemas.chat import (
     ChatMessageRead,
+    ChatMessageSyncRequest,
     ChatSessionCreateRequest,
     ChatSessionDeleteResponse,
     ChatSessionRead,
@@ -60,6 +61,21 @@ async def list_chat_messages(
     session: AsyncSession = Depends(protected_db),
 ):
     return await ChatService().list_messages(session, session_id)
+
+
+@router.put(
+    "/chat/sessions/{session_id}/messages",
+    response_model=List[ChatMessageRead],
+    summary="同步会话消息列表",
+    description="用前端当前完整消息列表覆盖保存某个会话，便于计划卡、反馈消息和状态一并持久化。",
+    response_description="Successful Response（请求成功，返回最新保存后的会话消息列表）",
+)
+async def sync_chat_messages(
+    session_id: str,
+    payload: ChatMessageSyncRequest,
+    session: AsyncSession = Depends(protected_db),
+):
+    return await ChatService().sync_messages(session, session_id, payload)
 
 
 @router.patch(

@@ -555,7 +555,7 @@ class _ProfileSummaryCard extends StatelessWidget {
               _MemoryMetaBadge(label: '风格 ${style.label}'),
               _MemoryMetaBadge(label: '记忆 $memoryCount 条'),
               _MemoryMetaBadge(label: '提醒 $activeReminderCount 条'),
-              const _MemoryMetaBadge(label: '数据模式 本地'),
+              const _MemoryMetaBadge(label: '数据模式 后端优先'),
             ],
           ),
         ],
@@ -891,7 +891,7 @@ class _SystemCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '当前先走本地数据逻辑，接口约定和地址单独保留。',
+            '聊天、日记和计划优先连接后端；后端不可用时会保留必要的本地兜底数据。',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: palette.textPrimary.withOpacity(0.7),
                 ),
@@ -906,7 +906,7 @@ class _SystemCard extends StatelessWidget {
             onSubmitted: onApiBaseUrlChanged,
           ),
           const SizedBox(height: 14),
-          const _InfoRow(label: '当前数据模式', value: '后端实时对话'),
+          const _InfoRow(label: '当前数据模式', value: '后端优先'),
           const SizedBox(height: 8),
           _InfoRow(label: '本地记忆条目', value: '$memoryCount 条'),
           const SizedBox(height: 8),

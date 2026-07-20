@@ -334,14 +334,32 @@ class ApiPlanRepository implements PlanRepository {
 
   PlanItem _mapPlanItem(Map<String, dynamic> json) {
     return PlanItem(
-      id: json['id'] as String,
-      title: json['title'] as String,
+      id: json['id'] as String? ?? 'plan-${DateTime.now().microsecondsSinceEpoch}',
+      title: json['title'] as String? ?? '未命名计划',
       detail: json['detail'] as String?,
-      scheduledTime: DateTime.parse(json['scheduled_time'] as String),
+      scheduledTime: _parsePlanDateTime(json['scheduled_time']),
       priority: (json['priority'] as num?)?.toInt() ?? 2,
-      status: PlanStatus.values.byName(json['status'] as String? ?? 'pending'),
+      status: _parsePlanStatus(json['status'] as String?),
       notifyEnabled: json['notify_enabled'] as bool? ?? true,
     );
+  }
+
+  PlanStatus _parsePlanStatus(String? value) {
+    try {
+      return PlanStatus.values.byName(value?.trim().toLowerCase() ?? 'pending');
+    } catch (_) {
+      return PlanStatus.pending;
+    }
+  }
+
+  DateTime _parsePlanDateTime(Object? value) {
+    if (value is String) {
+      final parsed = DateTime.tryParse(value);
+      if (parsed != null) {
+        return parsed;
+      }
+    }
+    return AppClock.atTime(hour: 19);
   }
 
   String _planItemPath(String id) {

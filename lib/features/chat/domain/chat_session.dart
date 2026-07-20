@@ -42,11 +42,24 @@ class ChatSessionSummary {
 
   factory ChatSessionSummary.fromJson(Map<String, dynamic> json) {
     return ChatSessionSummary(
-      id: json['id'] as String,
-      title: json['title'] as String,
-      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      id: json['id'] as String? ?? 'session-default',
+      title: json['title'] as String? ?? '新的聊天',
+      updatedAt: _dateTimeFromJson(json['updatedAt'] ?? json['updated_at']),
       preview: json['preview'] as String? ?? '',
-      messageCount: json['messageCount'] as int? ?? 1,
+      messageCount:
+          (json['messageCount'] as num?)?.toInt() ??
+          (json['message_count'] as num?)?.toInt() ??
+          0,
     );
   }
+}
+
+DateTime _dateTimeFromJson(Object? value) {
+  if (value is String) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed != null) {
+      return parsed;
+    }
+  }
+  return DateTime.now();
 }

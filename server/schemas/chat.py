@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -64,7 +64,39 @@ class ChatMessageRead(BaseModel):
     role: str = Field(..., description="消息角色，如 user 或 assistant。")
     content: str = Field(..., description="消息文本内容。")
     msg_type: str = Field(..., description="消息业务类型，如 chat、diary、plan。")
+    status: str = Field(default="done", description="消息状态，如 streaming、done、failed。")
+    plan_card: Optional[dict] = Field(
+        default=None,
+        description="可选的计划卡结构数据，供前端还原计划建议消息。",
+    )
     created_at: Optional[str] = Field(default=None, description="消息创建时间。")
+
+
+class ChatMessageUpsertRequest(BaseModel):
+    model_config = ConfigDict(title="同步聊天消息请求")
+
+    id: str = Field(..., description="消息 ID。")
+    role: str = Field(..., description="消息角色，如 user 或 assistant。")
+    content: str = Field(default="", description="消息文本内容。")
+    msg_type: str = Field(default="chat", description="消息业务类型。")
+    status: str = Field(default="done", description="消息状态。")
+    plan_card: Optional[dict] = Field(
+        default=None,
+        description="可选的计划卡结构数据。",
+    )
+    created_at: Optional[str] = Field(
+        default=None,
+        description="消息时间，使用 ISO 8601 字符串。",
+    )
+
+
+class ChatMessageSyncRequest(BaseModel):
+    model_config = ConfigDict(title="同步整段会话消息请求")
+
+    messages: List[ChatMessageUpsertRequest] = Field(
+        default_factory=list,
+        description="当前会话需要完整保存的消息列表。",
+    )
 
 
 class ChatSessionDeleteResponse(BaseModel):

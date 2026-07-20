@@ -44,6 +44,8 @@ class MessageORM(Base):
     role = Column(String, nullable=False)
     content = Column(Text, nullable=False)
     msg_type = Column(String, nullable=False, default="chat")
+    status = Column(String, nullable=False, default="done")
+    plan_card_json = Column(Text)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
 
 

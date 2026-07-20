@@ -31,11 +31,11 @@ class ChatRepositoryException implements Exception {
 
 /// 聊天模块仓储接口，后续接后端时主要替换这一层。
 abstract class ChatRepository {
-  String restoreCurrentSessionId();
+  Future<String> restoreCurrentSessionId();
 
-  List<ChatSessionSummary> listSessions();
+  Future<List<ChatSessionSummary>> listSessions();
 
-  List<Message> restoreMessages(String sessionId);
+  Future<List<Message>> restoreMessages(String sessionId);
 
   Future<void> saveMessages({
     required String sessionId,

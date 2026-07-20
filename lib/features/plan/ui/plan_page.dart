@@ -735,12 +735,7 @@ class _DateNavigatorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppTheme.colorsOf(context);
-    final weekDates = _weekDatesAround(selectedDate);
-    final weekStart = weekDates.first;
-    final weekEnd = weekDates.last;
-    final rangeLabel = weekStart.month == weekEnd.month
-        ? '${weekStart.month} 月 ${weekStart.day} 日 - ${weekEnd.day} 日'
-        : '${weekStart.month} 月 ${weekStart.day} 日 - ${weekEnd.month} 月 ${weekEnd.day} 日';
+    final isTodaySelected = isSameDay(selectedDate, AppClock.today);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -758,14 +753,16 @@ class _DateNavigatorCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '本周查看',
+                      '查看日期',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      rangeLabel,
+                      isTodaySelected
+                          ? '今天 · ${fullDateLabel(selectedDate)}'
+                          : fullDateLabel(selectedDate),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: palette.textPrimary.withOpacity(0.72),
                           ),
@@ -776,35 +773,53 @@ class _DateNavigatorCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 86,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: weekDates.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final date = weekDates[index];
-                final isSelected = isSameDay(date, selectedDate);
-                final isToday = isSameDay(date, AppClock.today);
-                return _PlanWeekDateChip(
-                  date: date,
-                  selected: isSelected,
-                  isToday: isToday,
-                  onTap: () => onSelectDate(date),
-                );
-              },
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: palette.background,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: palette.textPrimary.withOpacity(0.06)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.calendar_today_outlined,
+                  size: 18,
+                  color: palette.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    dayLabel(selectedDate),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                Text(
+                  weekdayLabel(selectedDate),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: palette.textPrimary.withOpacity(0.68),
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
             children: [
               OutlinedButton.icon(
                 onPressed: onPickDate,
                 icon: const Icon(Icons.event_outlined, size: 16),
                 label: const Text('选择其他日期'),
               ),
-              const SizedBox(width: 10),
-              if (!isSameDay(selectedDate, AppClock.today))
+              if (!isTodaySelected)
                 TextButton(
                   onPressed: () => onSelectDate(AppClock.today),
                   child: const Text('回到今天'),
@@ -812,73 +827,6 @@ class _DateNavigatorCard extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PlanWeekDateChip extends StatelessWidget {
-  const _PlanWeekDateChip({
-    required this.date,
-    required this.selected,
-    required this.isToday,
-    required this.onTap,
-  });
-
-  final DateTime date;
-  final bool selected;
-  final bool isToday;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppTheme.colorsOf(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Ink(
-        width: 66,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? palette.primary : palette.background,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isToday
-                ? palette.primary.withOpacity(selected ? 0.0 : 0.35)
-                : Colors.transparent,
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              weekdayLabel(date),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: selected
-                        ? Colors.white.withOpacity(0.92)
-                        : palette.textPrimary.withOpacity(0.7),
-                  ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${date.day}',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: selected ? Colors.white : palette.textPrimary,
-                  ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              isToday ? '今天' : '${date.month}月',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: selected
-                        ? Colors.white.withOpacity(0.88)
-                        : palette.textPrimary.withOpacity(0.58),
-                  ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1529,17 +1477,4 @@ String _timeLabel(DateTime time) {
   final hour = time.hour.toString().padLeft(2, '0');
   final minute = time.minute.toString().padLeft(2, '0');
   return '$hour:$minute';
-}
-
-List<DateTime> _weekDatesAround(DateTime selectedDate) {
-  final normalized = DateTime(
-    selectedDate.year,
-    selectedDate.month,
-    selectedDate.day,
-  );
-  final start = normalized.subtract(Duration(days: normalized.weekday - 1));
-  return List.generate(
-    7,
-    (index) => DateTime(start.year, start.month, start.day + index),
-  );
 }

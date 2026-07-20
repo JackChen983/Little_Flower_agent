@@ -5,6 +5,7 @@ class ApiPaths {
   static const chatSessions = '/api/chat/sessions';
   static const chatSessionItem = '/api/chat/sessions/{id}';
   static const chatSessionMessages = '/api/chat/sessions/{id}/messages';
+  static const chatSessionSyncMessages = '/api/chat/sessions/{id}/messages';
   static const chatSessionClear = '/api/chat/sessions/{id}/clear';
   static const diaryMaterial = '/api/diary/material';
   static const diaryGenerate = '/api/diary/generate';

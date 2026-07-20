@@ -73,14 +73,34 @@ class PlanItem {
   }
 
   factory PlanItem.fromJson(Map<String, dynamic> json) {
+    final rawNotifyEnabled = json['notifyEnabled'] ?? json['notify_enabled'];
     return PlanItem(
-      id: json['id'] as String,
-      title: json['title'] as String,
+      id: json['id'] as String? ?? 'plan-${DateTime.now().microsecondsSinceEpoch}',
+      title: json['title'] as String? ?? '未命名计划',
       detail: json['detail'] as String?,
-      scheduledTime: DateTime.parse(json['scheduledTime'] as String),
-      priority: json['priority'] as int,
-      status: PlanStatus.values.byName(json['status'] as String),
-      notifyEnabled: json['notifyEnabled'] as bool,
+      scheduledTime: _dateTimeFromJson(json['scheduledTime'] ?? json['scheduled_time']),
+      priority: (json['priority'] as num?)?.toInt() ?? 2,
+      status: _planStatusFromJson(json['status'] as String?),
+      notifyEnabled: rawNotifyEnabled is bool ? rawNotifyEnabled : true,
     );
   }
+}
+
+PlanStatus _planStatusFromJson(String? value) {
+  try {
+    return PlanStatus.values.byName(value?.trim().toLowerCase() ?? 'pending');
+  } catch (_) {
+    return PlanStatus.pending;
+  }
+}
+
+DateTime _dateTimeFromJson(Object? value) {
+  if (value is String) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed != null) {
+      return parsed;
+    }
+  }
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day, 19);
 }

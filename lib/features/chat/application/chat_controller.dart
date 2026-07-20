@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_clock.dart';
@@ -75,15 +77,13 @@ class ChatController extends Notifier<ChatState> {
     _planRepository = ref.read(planRepositoryProvider);
     _settingsRepository = ref.read(settingsRepositoryProvider);
     _memoryExtractionService = ref.read(memoryExtractionServiceProvider);
-    final sessionId = _chatRepository.restoreCurrentSessionId();
-    final sessions = _chatRepository.listSessions();
-    final messages = _chatRepository.restoreMessages(sessionId);
-    _idSeed = messages.length;
+    _idSeed = 0;
+    unawaited(_initialize());
 
     return ChatState(
-      currentSessionId: sessionId,
-      sessions: sessions,
-      messages: messages,
+      currentSessionId: 'session-default',
+      sessions: const [],
+      messages: const [],
       mode: ChatMode.normal,
       isResponding: false,
     );
@@ -239,18 +239,18 @@ class ChatController extends Notifier<ChatState> {
       sessionId: sessionId,
       title: title.trim(),
     );
-    state = state.copyWith(sessions: _chatRepository.listSessions());
+    state = state.copyWith(sessions: await _chatRepository.listSessions());
   }
 
   Future<void> deleteSession(String sessionId) async {
     final deletingCurrent = sessionId == state.currentSessionId;
     await _chatRepository.deleteSession(sessionId);
     if (deletingCurrent) {
-      final nextSessionId = _chatRepository.restoreCurrentSessionId();
+      final nextSessionId = await _chatRepository.restoreCurrentSessionId();
       await _loadSession(nextSessionId);
       return;
     }
-    state = state.copyWith(sessions: _chatRepository.listSessions());
+    state = state.copyWith(sessions: await _chatRepository.listSessions());
   }
 
   Future<void> clearCurrentSession() async {
@@ -334,10 +334,7 @@ class ChatController extends Notifier<ChatState> {
       );
       await _persistMessages();
     } finally {
-      state = state.copyWith(
-        isResponding: false,
-        mode: ChatMode.normal,
-      );
+      state = state.copyWith(isResponding: false);
     }
   }
 
@@ -482,11 +479,11 @@ class ChatController extends Notifier<ChatState> {
   }
 
   Future<void> _loadSession(String sessionId) async {
-    final messages = _chatRepository.restoreMessages(sessionId);
+    final messages = await _chatRepository.restoreMessages(sessionId);
     _idSeed = messages.length;
     state = state.copyWith(
       currentSessionId: sessionId,
-      sessions: _chatRepository.listSessions(),
+      sessions: await _chatRepository.listSessions(),
       messages: messages,
       mode: ChatMode.normal,
       isResponding: false,
@@ -499,7 +496,25 @@ class ChatController extends Notifier<ChatState> {
       sessionId: state.currentSessionId,
       messages: state.messages,
     );
-    state = state.copyWith(sessions: _chatRepository.listSessions());
+    state = state.copyWith(sessions: await _chatRepository.listSessions());
+  }
+
+  Future<void> _initialize() async {
+    try {
+      final sessionId = await _chatRepository.restoreCurrentSessionId();
+      final sessions = await _chatRepository.listSessions();
+      final messages = await _chatRepository.restoreMessages(sessionId);
+      _idSeed = messages.length;
+      state = state.copyWith(
+        currentSessionId: sessionId,
+        sessions: sessions,
+        messages: messages,
+        mode: ChatMode.normal,
+        isResponding: false,
+      );
+    } catch (_) {
+      // 初始化加载失败时先保留空状态，避免页面直接崩掉。
+    }
   }
 
   Future<int> _captureMemories(List<CompanionMemoryDraft> drafts) async {
