@@ -1,4 +1,4 @@
-/// 日记重写风格。
+// 日记重写风格。
 enum DiaryWritingStyle { concise, delicate, personal }
 
 /// 日记条目模型：同时保留原始素材、润色内容和情绪信息。

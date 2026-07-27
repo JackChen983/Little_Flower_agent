@@ -17,9 +17,14 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    final compactNavigation =
+        mediaQuery.size.width < 390 || mediaQuery.size.height < 780;
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: NavigationBar(
+        height: compactNavigation ? 62 : 70,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: _onTap,
         destinations: const [

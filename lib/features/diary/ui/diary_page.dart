@@ -1,4 +1,4 @@
-/// 日记主页面：负责日期选择、月度列表和生成入口。
+// 日记主页面：负责日期选择、月度列表和生成入口。
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,7 +22,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
     final palette = AppTheme.colorsOf(context);
     final state = ref.watch(diaryControllerProvider);
     final entry = state.selectedEntry;
-    final generatedCount = state.entries.where((item) => item.hasGenerated).length;
+    final generatedCount = state.entries
+        .where((item) => item.hasGenerated)
+        .length;
     final materialCount = state.entries.fold<int>(
       0,
       (sum, entry) => sum + entry.rawSegments.length,
@@ -41,17 +43,16 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                   children: [
                     Text(
                       '我的日记',
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '把聊天里的碎片、这一天的心情和最后写成的文字放在一起。',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: palette.textPrimary.withOpacity(0.7),
-                            height: 1.5,
-                          ),
+                        color: palette.textPrimary.withValues(alpha: 0.7),
+                        height: 1.5,
+                      ),
                     ),
                   ],
                 ),
@@ -76,15 +77,17 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                         children: [
                           Text(
                             '查看日期',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             fullDateLabel(state.selectedDate),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: palette.textPrimary.withOpacity(0.72),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: palette.textPrimary.withValues(
+                                    alpha: 0.72,
+                                  ),
                                 ),
                           ),
                         ],
@@ -98,9 +101,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                   runSpacing: 8,
                   children: [
                     _DiaryStatChip(label: monthLabel(state.selectedDate)),
-                    _DiaryStatChip(
-                      label: entry == null ? '这天还没整理' : '这天已有内容',
-                    ),
+                    _DiaryStatChip(label: entry == null ? '这天还没整理' : '这天已有内容'),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -115,7 +116,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                     if (!isSameDay(state.selectedDate, AppClock.today))
                       TextButton(
                         onPressed: () {
-                          ref.read(diaryControllerProvider.notifier).selectDate(AppClock.today);
+                          ref
+                              .read(diaryControllerProvider.notifier)
+                              .selectDate(AppClock.today);
                         },
                         child: const Text('回到今天'),
                       ),
@@ -132,8 +135,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                 Text(
                   '这个月的留存',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -149,10 +152,12 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                 Text(
                   latestEntry == null
                       ? state.isLoading
-                          ? '正在整理这个月的内容...'
-                          : '这个月还没留下内容。可以先记一句今天最想留下来的话。'
+                            ? '正在整理这个月的内容...'
+                            : '这个月还没留下内容。可以先记一句今天最想留下来的话。'
                       : '最近一次整理是在 ${fullDateLabel(latestEntry.date)}，心情停在“${latestEntry.moodTag}”。',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(height: 1.5),
                 ),
               ],
             ),
@@ -165,14 +170,16 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                 Text(
                   fullDateLabel(state.selectedDate),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text(
                   entry?.polishedContent ??
                       '这一天还没整理成日记。你可以先速记几句，再让我帮你整理成一篇更完整的文字。',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.6),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(height: 1.6),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -183,11 +190,13 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                       label: entry == null
                           ? '状态：待记录'
                           : entry.hasGenerated
-                              ? '心情：${entry.moodTag} ${_moodEmoji(entry.moodScore)}'
-                              : '素材：${entry.rawSegments.length} 条',
+                          ? '心情：${entry.moodTag} ${_moodEmoji(entry.moodScore)}'
+                          : '素材：${entry.rawSegments.length} 条',
                     ),
                     _DiaryStatChip(
-                      label: isSameDay(state.selectedDate, AppClock.today) ? '今天' : '所选日期',
+                      label: isSameDay(state.selectedDate, AppClock.today)
+                          ? '今天'
+                          : '所选日期',
                     ),
                   ],
                 ),
@@ -205,16 +214,18 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                       children: [
                         Text(
                           '素材碎片 (${entry.rawSegments.length})',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           entry.rawSegments.take(4).join('\n'),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
                                 height: 1.5,
-                                color: palette.textPrimary.withOpacity(0.78),
+                                color: palette.textPrimary.withValues(
+                                  alpha: 0.78,
+                                ),
                               ),
                         ),
                       ],
@@ -265,11 +276,14 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                         enabled: entry != null,
                         child: Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
                             color: entry == null
                                 ? palette.background
-                                : palette.primary.withOpacity(0.12),
+                                : palette.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Row(
@@ -283,9 +297,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                               const SizedBox(width: 8),
                               Text(
                                 '换个写法',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                             ],
                           ),
@@ -302,7 +315,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                           if (entry?.hasGenerated == true) {
                             await Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (context) => DiaryDetailPage(entry: entry!),
+                                builder: (context) =>
+                                    DiaryDetailPage(entry: entry!),
                               ),
                             );
                             return;
@@ -323,8 +337,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                     entry?.hasGenerated == true
                         ? '查看这篇日记'
                         : isSameDay(state.selectedDate, AppClock.today)
-                            ? '整理今天的日记'
-                            : '整理这一天的日记',
+                        ? '整理今天的日记'
+                        : '整理这一天的日记',
                   ),
                 ),
               ],
@@ -338,8 +352,8 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                 Text(
                   '本月条目',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (state.entries.isEmpty)
@@ -347,7 +361,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                       ? const _LoadingHint(label: '正在读取这个月的日记...')
                       : Text(
                           '这个月还没有条目，先从今天的一个瞬间开始记。',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyMedium?.copyWith(height: 1.5),
                         )
                 else
                   for (final item in state.entries) ...[
@@ -355,10 +371,14 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
                       entry: item,
                       selected: isSameDay(item.date, state.selectedDate),
                       onTap: () {
-                        ref.read(diaryControllerProvider.notifier).selectDate(item.date);
+                        ref
+                            .read(diaryControllerProvider.notifier)
+                            .selectDate(item.date);
                       },
                       onOpen: () async {
-                        ref.read(diaryControllerProvider.notifier).selectDate(item.date);
+                        ref
+                            .read(diaryControllerProvider.notifier)
+                            .selectDate(item.date);
                         await Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (context) => DiaryDetailPage(entry: item),
@@ -377,124 +397,21 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
   }
 
   Future<void> _showQuickMaterialSheet() async {
-    final controller = TextEditingController();
-    String? errorText;
-
     final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (bottomSheetContext) {
-        final palette = AppTheme.colorsOf(bottomSheetContext);
-        final selectedDate = ref.read(diaryControllerProvider).selectedDate;
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return SafeArea(
-              top: false,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  12,
-                  16,
-                  MediaQuery.of(context).viewInsets.bottom + 16,
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: palette.surface,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 40,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: palette.textPrimary.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          '快速记一句',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '会记在 ${fullDateLabel(selectedDate)} 这一天里。',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: palette.textPrimary.withOpacity(0.68),
-                              ),
-                        ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: controller,
-                          autofocus: true,
-                          maxLines: 4,
-                          decoration: InputDecoration(
-                            labelText: '素材内容',
-                            hintText: '例如：傍晚走回来的风有点舒服，心也松下来了',
-                            errorText: errorText,
-                          ),
-                          onChanged: (_) {
-                            if (errorText != null) {
-                              setModalState(() {
-                                errorText = null;
-                              });
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () => Navigator.of(context).pop(),
-                                child: const Text('取消'),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: FilledButton(
-                                onPressed: () {
-                                  final text = controller.text.trim();
-                                  if (text.isEmpty) {
-                                    setModalState(() {
-                                      errorText = '先写一句再保存';
-                                    });
-                                    return;
-                                  }
-                                  Navigator.of(context).pop(text);
-                                },
-                                child: const Text('保存'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _DiaryQuickMaterialSheet(
+        selectedDate: ref.read(diaryControllerProvider).selectedDate,
+      ),
     );
-
-    controller.dispose();
     if (result == null || result.trim().isEmpty) {
       return;
     }
     try {
-      await ref.read(diaryControllerProvider.notifier).addMaterialFromChat(
+      await ref
+          .read(diaryControllerProvider.notifier)
+          .addMaterialFromChat(
             result,
             date: ref.read(diaryControllerProvider).selectedDate,
           );
@@ -517,9 +434,9 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _pickDate() async {
@@ -535,6 +452,132 @@ class _DiaryPageState extends ConsumerState<DiaryPage> {
       return;
     }
     ref.read(diaryControllerProvider.notifier).selectDate(picked);
+  }
+}
+
+class _DiaryQuickMaterialSheet extends StatefulWidget {
+  const _DiaryQuickMaterialSheet({required this.selectedDate});
+
+  final DateTime selectedDate;
+
+  @override
+  State<_DiaryQuickMaterialSheet> createState() =>
+      _DiaryQuickMaterialSheetState();
+}
+
+class _DiaryQuickMaterialSheetState extends State<_DiaryQuickMaterialSheet> {
+  final _controller = TextEditingController();
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
+      setState(() {
+        _errorText = '先写一句再保存';
+      });
+      return;
+    }
+    Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.colorsOf(context);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          MediaQuery.viewInsetsOf(context).bottom + 16,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: palette.surface,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: palette.textPrimary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '快速记一句',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '会记在 ${fullDateLabel(widget.selectedDate)} 这一天里。',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: palette.textPrimary.withValues(alpha: 0.68),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _controller,
+                  autofocus: true,
+                  maxLines: 4,
+                  decoration: InputDecoration(
+                    labelText: '素材内容',
+                    hintText: '例如：傍晚走回来的风有点舒服，心也松下来了',
+                    errorText: _errorText,
+                  ),
+                  onChanged: (_) {
+                    if (_errorText != null) {
+                      setState(() {
+                        _errorText = null;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          FocusScope.of(context).unfocus();
+                          Navigator.of(context).pop();
+                        },
+                        child: const Text('取消'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _submit,
+                        child: const Text('保存'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -561,8 +604,8 @@ class _LoadingHint extends StatelessWidget {
           child: Text(
             label,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: palette.textPrimary.withOpacity(0.72),
-                ),
+              color: palette.textPrimary.withValues(alpha: 0.72),
+            ),
           ),
         ),
       ],
@@ -606,9 +649,9 @@ class _DiaryStatChip extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: palette.textPrimary.withOpacity(0.78),
-              fontWeight: FontWeight.w600,
-            ),
+          color: palette.textPrimary.withValues(alpha: 0.78),
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -636,10 +679,14 @@ class _DiaryEntryTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected ? palette.primary.withOpacity(0.1) : palette.background,
+          color: selected
+              ? palette.primary.withValues(alpha: 0.1)
+              : palette.background,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? palette.primary.withOpacity(0.28) : Colors.transparent,
+            color: selected
+                ? palette.primary.withValues(alpha: 0.28)
+                : Colors.transparent,
           ),
         ),
         child: Column(
@@ -651,15 +698,12 @@ class _DiaryEntryTile extends StatelessWidget {
                   child: Text(
                     fullDateLabel(entry.date),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 if (entry.hasGenerated)
-                  TextButton(
-                    onPressed: onOpen,
-                    child: const Text('查看'),
-                  ),
+                  TextButton(onPressed: onOpen, child: const Text('查看')),
               ],
             ),
             const SizedBox(height: 6),
@@ -668,9 +712,9 @@ class _DiaryEntryTile extends StatelessWidget {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    height: 1.5,
-                    color: palette.textPrimary.withOpacity(0.82),
-                  ),
+                height: 1.5,
+                color: palette.textPrimary.withValues(alpha: 0.82),
+              ),
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -682,9 +726,7 @@ class _DiaryEntryTile extends StatelessWidget {
                       ? '心情：${entry.moodTag}'
                       : '素材：${entry.rawSegments.length} 条',
                 ),
-                _DiaryStatChip(
-                  label: entry.hasGenerated ? '已整理' : '待整理',
-                ),
+                _DiaryStatChip(label: entry.hasGenerated ? '已整理' : '待整理'),
               ],
             ),
           ],

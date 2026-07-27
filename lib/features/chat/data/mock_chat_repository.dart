@@ -28,7 +28,9 @@ class MockChatRepository implements ChatRepository {
       return sessionId;
     }
 
-    final stored = _cachedCurrentSessionId ?? AppPrefs.instance.getString(_currentSessionKey);
+    final stored =
+        _cachedCurrentSessionId ??
+        AppPrefs.instance.getString(_currentSessionKey);
     if (stored != null && sessions.any((session) => session.id == stored)) {
       _cachedCurrentSessionId = stored;
       return stored;
@@ -54,7 +56,9 @@ class MockChatRepository implements ChatRepository {
     final raw = AppPrefs.instance.getString('$_messagesPrefix$sessionId');
     if (raw != null && raw.isNotEmpty) {
       final decoded = (jsonDecode(raw) as List<dynamic>)
-          .map((item) => Message.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) => Message.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList();
       _cachedMessages[sessionId] = decoded;
       return decoded;
@@ -84,6 +88,7 @@ class MockChatRepository implements ChatRepository {
   Future<void> saveMessages({
     required String sessionId,
     required List<Message> messages,
+    bool syncRemote = true,
   }) async {
     _cachedMessages[sessionId] = List<Message>.from(messages);
     await AppPrefs.instance.setString(
@@ -155,7 +160,9 @@ class MockChatRepository implements ChatRepository {
   @override
   Future<void> deleteSession(String sessionId) async {
     final sessions = _loadSessions();
-    final nextSessions = sessions.where((session) => session.id != sessionId).toList();
+    final nextSessions = sessions
+        .where((session) => session.id != sessionId)
+        .toList();
     _cachedMessages.remove(sessionId);
     await AppPrefs.instance.remove('$_messagesPrefix$sessionId');
 
@@ -166,10 +173,14 @@ class MockChatRepository implements ChatRepository {
     }
 
     await _persistSessions(nextSessions);
-    if ((_cachedCurrentSessionId ?? AppPrefs.instance.getString(_currentSessionKey)) ==
+    if ((_cachedCurrentSessionId ??
+            AppPrefs.instance.getString(_currentSessionKey)) ==
         sessionId) {
       _cachedCurrentSessionId = nextSessions.first.id;
-      await AppPrefs.instance.setString(_currentSessionKey, nextSessions.first.id);
+      await AppPrefs.instance.setString(
+        _currentSessionKey,
+        nextSessions.first.id,
+      );
     }
   }
 
@@ -232,13 +243,15 @@ class MockChatRepository implements ChatRepository {
 
     final raw = AppPrefs.instance.getString(_sessionsKey);
     if (raw != null && raw.isNotEmpty) {
-      final decoded = (jsonDecode(raw) as List<dynamic>)
-          .map(
-            (item) =>
-                ChatSessionSummary.fromJson(Map<String, dynamic>.from(item as Map)),
-          )
-          .toList()
-        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      final decoded =
+          (jsonDecode(raw) as List<dynamic>)
+              .map(
+                (item) => ChatSessionSummary.fromJson(
+                  Map<String, dynamic>.from(item as Map),
+                ),
+              )
+              .toList()
+            ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       _cachedSessions = decoded;
       return [...decoded];
     }
@@ -351,7 +364,9 @@ class MockChatRepository implements ChatRepository {
     final normalized = text.replaceAll('？', '').replaceAll('?', '');
     final memoryCue = _memoryCue(text, context.memorySummaries);
     final styleLead = _styleLead(context);
-    final address = context.userDisplayName == '你' ? '你' : context.userDisplayName;
+    final address = context.userDisplayName == '你'
+        ? '你'
+        : context.userDisplayName;
 
     if (normalized.contains('累') || normalized.contains('烦')) {
       final gentle = context.sensitivityLevel >= 0.65
@@ -382,7 +397,9 @@ class MockChatRepository implements ChatRepository {
   }
 
   String _styleLead(ChatReplyContext context) {
-    final prefix = context.companionName.isEmpty ? '' : '${context.companionName}在。';
+    final prefix = context.companionName.isEmpty
+        ? ''
+        : '${context.companionName}在。';
     if (context.sensitivityLevel >= 0.7) {
       return '$prefix ';
     }
@@ -432,11 +449,15 @@ class MockChatRepository implements ChatRepository {
         matches.add(memory);
       }
       if (memory.contains('安静') &&
-          (text.contains('安静') || text.contains('想静静') || text.contains('别打扰'))) {
+          (text.contains('安静') ||
+              text.contains('想静静') ||
+              text.contains('别打扰'))) {
         matches.add(memory);
       }
       if (memory.contains('鼓励') &&
-          (text.contains('没动力') || text.contains('夸') || text.contains('撑不住'))) {
+          (text.contains('没动力') ||
+              text.contains('夸') ||
+              text.contains('撑不住'))) {
         matches.add(memory);
       }
     }

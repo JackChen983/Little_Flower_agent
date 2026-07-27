@@ -1,4 +1,4 @@
-/// 日记详情页：展示单篇日记正文、风格切换和记忆提炼动作。
+// 日记详情页：展示单篇日记正文、风格切换和记忆提炼动作。
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -57,7 +57,7 @@ class _DiaryDetailPageState extends ConsumerState<DiaryDetailPage> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: palette.secondary.withOpacity(0.15),
+                        color: palette.secondary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -117,7 +117,7 @@ class _DiaryDetailPageState extends ConsumerState<DiaryDetailPage> {
                       currentEntry.rawSegments.join('\n'),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             height: 1.6,
-                            color: palette.textPrimary.withOpacity(0.82),
+                            color: palette.textPrimary.withValues(alpha: 0.82),
                           ),
                     ),
                   ],
@@ -148,7 +148,7 @@ class _DiaryDetailPageState extends ConsumerState<DiaryDetailPage> {
                           .read(diaryControllerProvider.notifier)
                           .regenerateSelectedDiary(style);
                     } catch (error) {
-                      if (!mounted) {
+                      if (!mounted || !context.mounted) {
                         return;
                       }
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -184,7 +184,7 @@ class _DiaryDetailPageState extends ConsumerState<DiaryDetailPage> {
               final result = await ref
                   .read(diaryControllerProvider.notifier)
                   .captureMemoriesFromEntry(currentEntry);
-              if (!mounted) {
+              if (!mounted || !context.mounted) {
                 return;
               }
               ScaffoldMessenger.of(context).showSnackBar(
@@ -208,7 +208,7 @@ class _DiaryDetailPageState extends ConsumerState<DiaryDetailPage> {
               await ref
                   .read(chatControllerProvider.notifier)
                   .shareDiaryReflection(currentEntry);
-              if (!mounted) {
+              if (!mounted || !context.mounted) {
                 return;
               }
               context.go('/chat');
@@ -248,7 +248,7 @@ class _ActionButton extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: palette.primary.withOpacity(0.12),
+        color: palette.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(

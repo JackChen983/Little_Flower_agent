@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/constants/app_clock.dart';
+import '../../../core/network/backend_base_url.dart';
 import '../../../core/storage/app_prefs.dart';
 import '../domain/settings_overview.dart';
 import 'settings_repository.dart';
@@ -27,9 +28,9 @@ class MockSettingsRepository implements SettingsRepository {
     final apiBaseUrl =
         storedApiBaseUrl == null ||
             storedApiBaseUrl.trim().isEmpty ||
-            storedApiBaseUrl == 'http://127.0.0.1:8000'
-        ? 'http://127.0.0.1:8001'
-        : storedApiBaseUrl;
+            storedApiBaseUrl == 'http://192.168.1.19:8000'
+        ? kBackendExampleUrl
+        : normalizeBackendBaseUrl(storedApiBaseUrl) ?? storedApiBaseUrl;
     return CompanionProfile(
       companionName: prefs.getString(_companionNameKey) ?? '晚风',
       userDisplayName: prefs.getString(_userDisplayNameKey) ?? '你',
@@ -57,7 +58,10 @@ class MockSettingsRepository implements SettingsRepository {
     await prefs.setBool(_quietHoursEnabledKey, profile.quietHoursEnabled);
     await prefs.setString(_quietHoursStartKey, profile.quietHoursStart);
     await prefs.setString(_quietHoursEndKey, profile.quietHoursEnd);
-    await prefs.setString(_apiBaseUrlKey, profile.apiBaseUrl);
+    await prefs.setString(
+      _apiBaseUrlKey,
+      normalizeBackendBaseUrl(profile.apiBaseUrl) ?? profile.apiBaseUrl,
+    );
   }
 
   @override

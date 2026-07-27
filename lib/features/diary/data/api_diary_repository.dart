@@ -6,31 +6,45 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/constants/api_paths.dart';
 import '../../../core/constants/app_clock.dart';
+import '../../../core/network/backend_base_url.dart';
+import '../../../core/storage/app_prefs.dart';
 import '../../settings/data/settings_repository.dart';
 import '../domain/diary_entry.dart';
 import 'diary_repository.dart';
 
 /// 日记接口仓储：负责把月列表、素材写入和生成能力接到后端。
 class ApiDiaryRepository implements DiaryRepository {
+  static const _monthCachePrefix = 'diary.month.';
+
   ApiDiaryRepository({
     required SettingsRepository settingsRepository,
     http.Client? client,
-  })  : _settingsRepository = settingsRepository,
-        _client = client ?? http.Client();
+  }) : this._(settingsRepository, client ?? http.Client());
+
+  ApiDiaryRepository._(this._settingsRepository, this._client);
 
   final SettingsRepository _settingsRepository;
   final http.Client _client;
+  String? _cachedBaseUrl;
+  String? _cachedBaseUrlIssue;
+  DateTime? _baseUrlResolvedAt;
 
   @override
   Future<List<DiaryEntry>> listByMonth(DateTime month) async {
+    final cacheKey = _monthCacheKey(month);
+    final cached = _readCachedMonth(cacheKey);
+    if (cached != null) {
+      return cached;
+    }
+
     final body = await _getJsonList(
       ApiPaths.diaryList,
-      queryParameters: {
-        'month': _formatMonth(month),
-      },
+      queryParameters: {'month': _formatMonth(month)},
     );
-    return body.map(_mapDiaryEntry).toList()
+    final entries = body.map(_mapDiaryEntry).toList()
       ..sort((left, right) => right.date.compareTo(left.date));
+    await _persistMonthCache(cacheKey, entries);
+    return entries;
   }
 
   @override
@@ -49,25 +63,23 @@ class ApiDiaryRepository implements DiaryRepository {
     required DateTime date,
     required String material,
   }) async {
-    final body = await _postJson(
-      ApiPaths.diaryMaterial,
-      {
-        'date': _formatDate(date),
-        'material': material.trim(),
-      },
-    );
-    return _mapDiaryEntry(body);
+    final body = await _postJson(ApiPaths.diaryMaterial, {
+      'date': _formatDate(date),
+      'material': material.trim(),
+    });
+    final entry = _mapDiaryEntry(body);
+    await _replaceMonthEntry(entry);
+    return entry;
   }
 
   @override
   Future<DiaryEntry> generateDiary(DateTime date) async {
-    final body = await _postJson(
-      ApiPaths.diaryGenerate,
-      {
-        'date': _formatDate(date),
-      },
-    );
-    return _mapDiaryEntry(body);
+    final body = await _postJson(ApiPaths.diaryGenerate, {
+      'date': _formatDate(date),
+    });
+    final entry = _mapDiaryEntry(body);
+    await _replaceMonthEntry(entry);
+    return entry;
   }
 
   @override
@@ -80,14 +92,49 @@ class ApiDiaryRepository implements DiaryRepository {
       throw const DiaryRepositoryException('没有找到要重写的日记。');
     }
 
-    final body = await _postJson(
-      ApiPaths.diaryRegenerate,
-      {
-        'date': _formatDate(entry.date),
-        'style': _mapStyle(style),
-      },
+    final body = await _postJson(ApiPaths.diaryRegenerate, {
+      'date': _formatDate(entry.date),
+      'style': _mapStyle(style),
+    });
+    final updated = _mapDiaryEntry(body);
+    await _replaceMonthEntry(updated);
+    return updated;
+  }
+
+  String _monthCacheKey(DateTime month) =>
+      '$_monthCachePrefix${_formatMonth(month)}';
+
+  List<DiaryEntry>? _readCachedMonth(String key) {
+    final raw = AppPrefs.instance.getString(key);
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    return (jsonDecode(raw) as List<dynamic>)
+        .map(
+          (item) => DiaryEntry.fromJson(Map<String, dynamic>.from(item as Map)),
+        )
+        .toList()
+      ..sort((left, right) => right.date.compareTo(left.date));
+  }
+
+  Future<void> _persistMonthCache(String key, List<DiaryEntry> entries) async {
+    await AppPrefs.instance.setString(
+      key,
+      jsonEncode(entries.map((entry) => entry.toJson()).toList()),
     );
-    return _mapDiaryEntry(body);
+  }
+
+  Future<void> _replaceMonthEntry(DiaryEntry entry) async {
+    final key = _monthCacheKey(DateTime(entry.date.year, entry.date.month));
+    final items = _readCachedMonth(key) ?? <DiaryEntry>[];
+    final index = items.indexWhere((item) => item.id == entry.id);
+    if (index >= 0) {
+      items[index] = entry;
+    } else {
+      items.add(entry);
+    }
+    items.sort((left, right) => right.date.compareTo(left.date));
+    await _persistMonthCache(key, items);
   }
 
   Future<Map<String, dynamic>> _postJson(
@@ -98,11 +145,7 @@ class ApiDiaryRepository implements DiaryRepository {
     final uri = Uri.parse('$baseUrl$path');
     try {
       final response = await _client
-          .post(
-            uri,
-            headers: _jsonHeaders(),
-            body: jsonEncode(payload),
-          )
+          .post(uri, headers: _jsonHeaders(), body: jsonEncode(payload))
           .timeout(const Duration(seconds: 20));
       return _decodeJsonMap(response);
     } on SocketException {
@@ -119,7 +162,9 @@ class ApiDiaryRepository implements DiaryRepository {
     Map<String, String>? queryParameters,
   }) async {
     final baseUrl = await _resolveBaseUrl();
-    final uri = Uri.parse('$baseUrl$path').replace(queryParameters: queryParameters);
+    final uri = Uri.parse(
+      '$baseUrl$path',
+    ).replace(queryParameters: queryParameters);
     try {
       final response = await _client
           .get(uri, headers: _jsonHeaders())
@@ -156,23 +201,30 @@ class ApiDiaryRepository implements DiaryRepository {
   }
 
   Future<String> _resolveBaseUrl() async {
-    final profile = await _settingsRepository.loadProfile();
-    final normalized = _normalizeBaseUrl(profile.apiBaseUrl);
-    if (normalized == null) {
+    final now = DateTime.now();
+    if (_baseUrlResolvedAt != null &&
+        now.difference(_baseUrlResolvedAt!) < const Duration(seconds: 5)) {
+      if (_cachedBaseUrlIssue != null) {
+        throw DiaryRepositoryException(_cachedBaseUrlIssue!);
+      }
+      if (_cachedBaseUrl != null) {
+        return _cachedBaseUrl!;
+      }
       throw const DiaryRepositoryException('还没有配置后端地址，请先在“我的”页面填写接口地址。');
     }
-    return normalized;
-  }
 
-  String? _normalizeBaseUrl(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) {
-      return null;
+    final profile = await _settingsRepository.loadProfile();
+    final issue = validateBackendBaseUrl(profile.apiBaseUrl);
+    _cachedBaseUrlIssue = issue;
+    _cachedBaseUrl = normalizeBackendBaseUrl(profile.apiBaseUrl);
+    _baseUrlResolvedAt = now;
+    if (issue != null) {
+      throw DiaryRepositoryException(issue);
     }
-    if (trimmed.endsWith('/')) {
-      return trimmed.substring(0, trimmed.length - 1);
+    if (_cachedBaseUrl == null) {
+      throw const DiaryRepositoryException('还没有配置后端地址，请先在“我的”页面填写接口地址。');
     }
-    return trimmed;
+    return _cachedBaseUrl!;
   }
 
   Map<String, String> _jsonHeaders() {
@@ -188,9 +240,7 @@ class ApiDiaryRepository implements DiaryRepository {
       throw const DiaryRepositoryException('后端鉴权失败，请检查 Bearer Token 配置。');
     }
     if (response.statusCode >= 500) {
-      throw DiaryRepositoryException(
-        '日记服务暂时异常（${response.statusCode}），请稍后再试。',
-      );
+      throw DiaryRepositoryException('日记服务暂时异常（${response.statusCode}），请稍后再试。');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw DiaryRepositoryException(

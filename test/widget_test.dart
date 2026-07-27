@@ -8,10 +8,10 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: CompanionApp()));
     await tester.pumpAndSettle();
 
-    expect(find.text('小屿'), findsOneWidget);
     expect(find.text('聊天'), findsOneWidget);
     expect(find.text('日记'), findsOneWidget);
     expect(find.text('计划'), findsOneWidget);
     expect(find.text('我的'), findsOneWidget);
+    expect(find.text('新的聊天'), findsWidgets);
   });
 }

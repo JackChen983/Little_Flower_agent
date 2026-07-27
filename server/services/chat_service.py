@@ -4,7 +4,7 @@ from typing import AsyncIterator, Dict, List, Optional
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
@@ -40,22 +40,19 @@ class ChatService:
         content = payload.content.strip()
         session_id = payload.session_id or "session-default"
         await self._ensure_chat_session(session, session_id, content)
+        intent = self._normalize_mode_hint(payload.mode_hint)
+        if intent is None:
+            intent = await self._classify_intent(content)
         user_message = MessageORM(
             id="msg_{}".format(uuid4().hex),
             user_id=DEFAULT_USER_ID,
             session_id=session_id,
             role="user",
             content=content,
-            msg_type="chat",
+            msg_type=intent,
             status="done",
         )
         session.add(user_message)
-        await session.commit()
-
-        intent = self._normalize_mode_hint(payload.mode_hint)
-        if intent is None:
-            intent = await self._classify_intent(content)
-        user_message.msg_type = intent
         await session.commit()
 
         recent_messages = await self._load_recent_messages(
@@ -157,14 +154,11 @@ class ChatService:
         payload: ChatMessageSyncRequest,
     ) -> List[ChatMessageRead]:
         chat_session = await self._get_session_or_404(session, session_id)
-        existing_result = await session.execute(
-            select(MessageORM)
+        await session.execute(
+            delete(MessageORM)
             .where(MessageORM.user_id == DEFAULT_USER_ID)
             .where(MessageORM.session_id == session_id)
         )
-        for item in existing_result.scalars().all():
-            await session.delete(item)
-        await session.flush()
 
         ordered_messages = list(payload.messages)
         for index, message in enumerate(ordered_messages):
@@ -213,13 +207,11 @@ class ChatService:
         session_id: str,
     ) -> ChatSessionRead:
         item = await self._get_session_or_404(session, session_id)
-        messages = await session.execute(
-            select(MessageORM)
+        await session.execute(
+            delete(MessageORM)
             .where(MessageORM.user_id == DEFAULT_USER_ID)
             .where(MessageORM.session_id == session_id)
         )
-        for message in messages.scalars().all():
-            await session.delete(message)
 
         item.title = "新的聊天"
         item.preview = ""
@@ -235,13 +227,11 @@ class ChatService:
         session_id: str,
     ) -> None:
         item = await self._get_session_or_404(session, session_id)
-        messages = await session.execute(
-            select(MessageORM)
+        await session.execute(
+            delete(MessageORM)
             .where(MessageORM.user_id == DEFAULT_USER_ID)
             .where(MessageORM.session_id == session_id)
         )
-        for message in messages.scalars().all():
-            await session.delete(message)
         await session.delete(item)
         await session.commit()
 
@@ -328,12 +318,12 @@ class ChatService:
 
     async def _count_messages(self, session: AsyncSession, session_id: str) -> int:
         stmt = (
-            select(MessageORM)
+            select(func.count())
             .where(MessageORM.user_id == DEFAULT_USER_ID)
             .where(MessageORM.session_id == session_id)
         )
         result = await session.execute(stmt)
-        return len(result.scalars().all())
+        return int(result.scalar_one() or 0)
 
     async def _get_session_or_404(
         self,

@@ -1,4 +1,4 @@
-/// 聊天双方角色。
+// 聊天双方角色。
 enum MessageRole { user, assistant }
 
 /// 消息业务类型，决定不同的展示和联动行为。

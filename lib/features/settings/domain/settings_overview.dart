@@ -1,4 +1,4 @@
-/// 单个情绪点，用于“我的”页面情绪走势展示。
+// 单个情绪点，用于“我的”页面情绪走势展示。
 class MoodPoint {
   const MoodPoint({
     required this.date,

@@ -27,8 +27,9 @@ final chatRepositoryProvider = Provider<ChatRepository>((ref) {
 });
 
 /// 聊天页主控制器，统一管理会话、消息流、计划卡和记忆提炼。
-final chatControllerProvider =
-    NotifierProvider<ChatController, ChatState>(ChatController.new);
+final chatControllerProvider = NotifierProvider<ChatController, ChatState>(
+  ChatController.new,
+);
 
 /// 聊天页状态：当前会话、消息列表、模式和回复中的状态都集中在这里。
 class ChatState {
@@ -148,9 +149,7 @@ class ChatController extends Notifier<ChatState> {
     final updated = [
       for (final message in state.messages)
         if (message.id == messageId && message.planCard != null)
-          message.copyWith(
-            planCard: message.planCard!.copyWith(accepted: true),
-          )
+          message.copyWith(planCard: message.planCard!.copyWith(accepted: true))
         else
           message,
     ];
@@ -176,10 +175,7 @@ class ChatController extends Notifier<ChatState> {
 
   Future<void> addPlanCompletionFeedback(PlanItem item) async {
     final feedback = _planCompletionFeedback(item.title);
-    _appendAssistantMessage(
-      content: feedback,
-      type: MessageType.feedback,
-    );
+    _appendAssistantMessage(content: feedback, type: MessageType.feedback);
     await _persistMessages();
   }
 
@@ -239,7 +235,7 @@ class ChatController extends Notifier<ChatState> {
       sessionId: sessionId,
       title: title.trim(),
     );
-    state = state.copyWith(sessions: await _chatRepository.listSessions());
+    await _refreshSessions();
   }
 
   Future<void> deleteSession(String sessionId) async {
@@ -250,7 +246,7 @@ class ChatController extends Notifier<ChatState> {
       await _loadSession(nextSessionId);
       return;
     }
-    state = state.copyWith(sessions: await _chatRepository.listSessions());
+    await _refreshSessions();
   }
 
   Future<void> clearCurrentSession() async {
@@ -279,7 +275,7 @@ class ChatController extends Notifier<ChatState> {
     );
 
     state = state.copyWith(isResponding: true);
-    await _persistMessages();
+    await _persistMessages(syncRemote: false);
 
     try {
       switch (selectedMode) {
@@ -288,16 +284,20 @@ class ChatController extends Notifier<ChatState> {
             text,
             mode: selectedMode,
             context: await _buildReplyContext(),
+            syncRemoteAtEnd: false,
           );
           await _maybeCaptureChatMemory(text);
           break;
         case ChatMode.diary:
-          await ref.read(diaryControllerProvider.notifier).addMaterialFromChat(text);
+          await ref
+              .read(diaryControllerProvider.notifier)
+              .addMaterialFromChat(text);
           await _streamAssistantReply(
             text,
             mode: selectedMode,
             type: MessageType.diary,
             context: await _buildReplyContext(),
+            syncRemoteAtEnd: false,
           );
           await _maybeCaptureChatMemory(text);
           break;
@@ -306,6 +306,7 @@ class ChatController extends Notifier<ChatState> {
             text,
             mode: selectedMode,
             context: await _buildReplyContext(),
+            syncRemoteAtEnd: false,
           );
           _appendMessage(
             Message(
@@ -344,6 +345,7 @@ class ChatController extends Notifier<ChatState> {
     required ChatMode mode,
     MessageType type = MessageType.chat,
     required ChatReplyContext context,
+    bool syncRemoteAtEnd = true,
   }) async {
     final message = Message(
       id: _nextId(),
@@ -368,10 +370,7 @@ class ChatController extends Notifier<ChatState> {
         current += chunk;
         _replaceMessage(
           message.id,
-          message.copyWith(
-            content: current,
-            status: MessageStatus.streaming,
-          ),
+          message.copyWith(content: current, status: MessageStatus.streaming),
         );
       }
     } catch (_) {
@@ -385,10 +384,7 @@ class ChatController extends Notifier<ChatState> {
       } else {
         _replaceMessage(
           message.id,
-          message.copyWith(
-            content: current,
-            status: MessageStatus.failed,
-          ),
+          message.copyWith(content: current, status: MessageStatus.failed),
         );
       }
       rethrow;
@@ -398,7 +394,7 @@ class ChatController extends Notifier<ChatState> {
       message.id,
       message.copyWith(content: current, status: MessageStatus.done),
     );
-    await _persistMessages();
+    await _persistMessages(syncRemote: syncRemoteAtEnd);
   }
 
   void _appendMessage(Message message) {
@@ -478,12 +474,17 @@ class ChatController extends Notifier<ChatState> {
     await _persistMessages();
   }
 
-  Future<void> _loadSession(String sessionId) async {
+  Future<void> _loadSession(
+    String sessionId, {
+    bool refreshSessions = true,
+  }) async {
     final messages = await _chatRepository.restoreMessages(sessionId);
     _idSeed = messages.length;
     state = state.copyWith(
       currentSessionId: sessionId,
-      sessions: await _chatRepository.listSessions(),
+      sessions: refreshSessions
+          ? await _chatRepository.listSessions()
+          : state.sessions,
       messages: messages,
       mode: ChatMode.normal,
       isResponding: false,
@@ -491,12 +492,13 @@ class ChatController extends Notifier<ChatState> {
   }
 
   /// 统一保存当前会话消息，并回刷会话概览列表。
-  Future<void> _persistMessages() async {
+  Future<void> _persistMessages({bool syncRemote = true}) async {
     await _chatRepository.saveMessages(
       sessionId: state.currentSessionId,
       messages: state.messages,
+      syncRemote: syncRemote,
     );
-    state = state.copyWith(sessions: await _chatRepository.listSessions());
+    await _refreshSessions();
   }
 
   Future<void> _initialize() async {
@@ -515,6 +517,10 @@ class ChatController extends Notifier<ChatState> {
     } catch (_) {
       // 初始化加载失败时先保留空状态，避免页面直接崩掉。
     }
+  }
+
+  Future<void> _refreshSessions() async {
+    state = state.copyWith(sessions: await _chatRepository.listSessions());
   }
 
   Future<int> _captureMemories(List<CompanionMemoryDraft> drafts) async {

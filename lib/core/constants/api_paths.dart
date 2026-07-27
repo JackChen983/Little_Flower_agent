@@ -1,4 +1,4 @@
-/// 后端接口路径常量，方便前端仓储在切真实接口时统一引用。
+// 后端接口路径常量，方便前端仓储在切真实接口时统一引用。
 class ApiPaths {
   static const defaultBearerToken = 'companion-dev-token';
   static const chatStream = '/api/chat/stream';

@@ -1,4 +1,4 @@
-/// 计划执行状态。
+// 计划执行状态。
 enum PlanStatus { pending, done, cancelled }
 
 /// 新建或编辑计划时使用的草稿模型。

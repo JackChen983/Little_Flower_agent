@@ -40,6 +40,7 @@ abstract class ChatRepository {
   Future<void> saveMessages({
     required String sessionId,
     required List<Message> messages,
+    bool syncRemote = true,
   });
 
   Future<String> createSession({String? title});

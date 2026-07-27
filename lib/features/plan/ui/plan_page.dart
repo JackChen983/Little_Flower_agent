@@ -1,4 +1,4 @@
-/// 计划主页面：展示按日期筛选的计划时间线及编辑入口。
+// 计划主页面：展示按日期筛选的计划时间线及编辑入口。
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -52,16 +52,15 @@ class _PlanPageState extends ConsumerState<PlanPage> {
                   children: [
                     Text(
                       _headerTitle(selectedDate),
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       fullDateLabel(selectedDate),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: palette.textPrimary.withOpacity(0.7),
-                          ),
+                        color: palette.textPrimary.withValues(alpha: 0.7),
+                      ),
                     ),
                   ],
                 ),
@@ -108,9 +107,7 @@ class _PlanPageState extends ConsumerState<PlanPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    remindersEnabled
-                        ? '计划提醒已开启'
-                        : '计划提醒已关闭，可在“我的”里重新打开',
+                    remindersEnabled ? '计划提醒已开启' : '计划提醒已关闭，可在“我的”里重新打开',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
@@ -141,10 +138,7 @@ class _PlanPageState extends ConsumerState<PlanPage> {
             const SizedBox(height: 14),
           ],
           if (filteredTodayItems.isEmpty)
-            _EmptyPlanState(
-              filter: _filter,
-              date: selectedDate,
-            )
+            _EmptyPlanState(filter: _filter, date: selectedDate)
           else
             for (final item in filteredTodayItems) ...[
               _PlanTile(
@@ -159,17 +153,14 @@ class _PlanPageState extends ConsumerState<PlanPage> {
             ],
           if (completedItems.isNotEmpty) ...[
             const SizedBox(height: 10),
-            _CompletionRecapCard(
-              date: selectedDate,
-              items: completedItems,
-            ),
+            _CompletionRecapCard(date: selectedDate, items: completedItems),
           ],
           const SizedBox(height: 22),
           Text(
             '后续安排',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           Container(
@@ -184,7 +175,9 @@ class _PlanPageState extends ConsumerState<PlanPage> {
                 if (upcomingItems.isEmpty)
                   Text(
                     '后面几天还没有新的待办，节奏暂时是松的。',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(height: 1.5),
                   )
                 else
                   for (final item in upcomingItems) ...[
@@ -271,22 +264,24 @@ class _PlanPageState extends ConsumerState<PlanPage> {
     if (!mounted || wasDone) {
       return;
     }
-    await ref.read(chatControllerProvider.notifier).addPlanCompletionFeedback(item);
+    await ref
+        .read(chatControllerProvider.notifier)
+        .addPlanCompletionFeedback(item);
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已完成，聊天里也记下了这次进展')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('已完成，聊天里也记下了这次进展')));
   }
 
   Future<void> _toggleReminder(PlanItem item) async {
     final remindersEnabled =
         ref.read(companionProfileProvider)?.notificationsEnabled ?? true;
     if (!remindersEnabled) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('先去“我的”里打开计划提醒开关')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('先去“我的”里打开计划提醒开关')));
       return;
     }
 
@@ -325,9 +320,9 @@ class _PlanPageState extends ConsumerState<PlanPage> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('新计划已经加进来了')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('新计划已经加进来了')));
   }
 
   Future<void> _editPlan(PlanItem item) async {
@@ -336,7 +331,9 @@ class _PlanPageState extends ConsumerState<PlanPage> {
       return;
     }
     try {
-      await ref.read(planControllerProvider.notifier).updatePlan(
+      await ref
+          .read(planControllerProvider.notifier)
+          .updatePlan(
             item.copyWith(
               title: draft.title,
               detail: draft.detail,
@@ -355,9 +352,9 @@ class _PlanPageState extends ConsumerState<PlanPage> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('这条计划已经更新')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('这条计划已经更新')));
   }
 
   Future<void> _deletePlan(PlanItem item) async {
@@ -395,245 +392,285 @@ class _PlanPageState extends ConsumerState<PlanPage> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('这条计划已经删除')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('这条计划已经删除')));
   }
 
   Future<PlanDraft?> _showPlanEditor({PlanItem? item}) async {
-    final titleController = TextEditingController(text: item?.title ?? '');
-    final detailController = TextEditingController(text: item?.detail ?? '');
-    final selectedBaseDate = ref.read(planControllerProvider).date;
-    final initialDate = item?.scheduledTime ??
-        DateTime(
-          selectedBaseDate.year,
-          selectedBaseDate.month,
-          selectedBaseDate.day,
-          19,
-        );
-    var selectedDate = DateTime(initialDate.year, initialDate.month, initialDate.day);
-    var selectedTime = TimeOfDay.fromDateTime(initialDate);
-    var priority = item?.priority ?? 2;
-    var notifyEnabled = item?.notifyEnabled ?? true;
-    String? titleError;
-
-    final result = await showModalBottomSheet<PlanDraft>(
+    return showModalBottomSheet<PlanDraft>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (bottomSheetContext) {
-        final palette = AppTheme.colorsOf(bottomSheetContext);
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            Future<void> pickDate() async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: selectedDate,
-                firstDate: AppClock.today,
-                lastDate: DateTime(2027, 12, 31),
-              );
-              if (picked == null) {
-                return;
-              }
-              setModalState(() {
-                selectedDate = picked;
-              });
-            }
-
-            Future<void> pickTime() async {
-              final picked = await showTimePicker(
-                context: context,
-                initialTime: selectedTime,
-              );
-              if (picked == null) {
-                return;
-              }
-              setModalState(() {
-                selectedTime = picked;
-              });
-            }
-
-            return SafeArea(
-              top: false,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  12,
-                  16,
-                  MediaQuery.of(context).viewInsets.bottom + 16,
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: palette.surface,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 40,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: palette.textPrimary.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          item == null ? '新增计划' : '编辑计划',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: titleController,
-                          autofocus: true,
-                          decoration: InputDecoration(
-                            labelText: '计划标题',
-                            hintText: '例如：整理下周的待办',
-                            errorText: titleError,
-                          ),
-                          onChanged: (_) {
-                            if (titleError != null) {
-                              setModalState(() {
-                                titleError = null;
-                              });
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: detailController,
-                          maxLines: 3,
-                          decoration: const InputDecoration(
-                            labelText: '补充说明',
-                            hintText: '例如：先列 3 个最重要的事情',
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: pickDate,
-                                icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                                label: Text(fullDateLabel(selectedDate)),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: pickTime,
-                                icon: const Icon(Icons.schedule_rounded, size: 16),
-                                label: Text(selectedTime.format(context)),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          '优先级',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final value in [1, 2, 3])
-                              ChoiceChip(
-                                label: Text(_priorityLabel(value)),
-                                selected: priority == value,
-                                onSelected: (_) {
-                                  setModalState(() {
-                                    priority = value;
-                                  });
-                                },
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('为这条计划保留提醒'),
-                          value: notifyEnabled,
-                          onChanged: (value) {
-                            setModalState(() {
-                              notifyEnabled = value;
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () => Navigator.of(context).pop(),
-                                child: const Text('取消'),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: FilledButton(
-                                onPressed: () {
-                                  final title = titleController.text.trim();
-                                  if (title.isEmpty) {
-                                    setModalState(() {
-                                      titleError = '先写一个标题';
-                                    });
-                                    return;
-                                  }
-                                  final scheduledTime = DateTime(
-                                    selectedDate.year,
-                                    selectedDate.month,
-                                    selectedDate.day,
-                                    selectedTime.hour,
-                                    selectedTime.minute,
-                                  );
-                                  Navigator.of(context).pop(
-                                    PlanDraft(
-                                      title: title,
-                                      detail: detailController.text.trim().isEmpty
-                                          ? null
-                                          : detailController.text.trim(),
-                                      scheduledTime: scheduledTime,
-                                      priority: priority,
-                                      notifyEnabled: notifyEnabled,
-                                    ),
-                                  );
-                                },
-                                child: Text(item == null ? '创建' : '保存'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _PlanEditorSheet(
+        item: item,
+        selectedBaseDate: ref.read(planControllerProvider).date,
+      ),
     );
-
-    titleController.dispose();
-    detailController.dispose();
-    return result;
   }
 
   void _showError(Object error) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$error')),
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('$error')));
+  }
+}
+
+class _PlanEditorSheet extends StatefulWidget {
+  const _PlanEditorSheet({required this.item, required this.selectedBaseDate});
+
+  final PlanItem? item;
+  final DateTime selectedBaseDate;
+
+  @override
+  State<_PlanEditorSheet> createState() => _PlanEditorSheetState();
+}
+
+class _PlanEditorSheetState extends State<_PlanEditorSheet> {
+  late final TextEditingController _titleController;
+  late final TextEditingController _detailController;
+  late DateTime _selectedDate;
+  late TimeOfDay _selectedTime;
+  late int _priority;
+  late bool _notifyEnabled;
+  String? _titleError;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.item?.title ?? '');
+    _detailController = TextEditingController(text: widget.item?.detail ?? '');
+    final initialDate =
+        widget.item?.scheduledTime ??
+        DateTime(
+          widget.selectedBaseDate.year,
+          widget.selectedBaseDate.month,
+          widget.selectedBaseDate.day,
+          19,
+        );
+    _selectedDate = DateTime(
+      initialDate.year,
+      initialDate.month,
+      initialDate.day,
+    );
+    _selectedTime = TimeOfDay.fromDateTime(initialDate);
+    _priority = widget.item?.priority ?? 2;
+    _notifyEnabled = widget.item?.notifyEnabled ?? true;
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _detailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: AppClock.today,
+      lastDate: DateTime(2027, 12, 31),
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _selectedDate = picked;
+    });
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedTime,
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _selectedTime = picked;
+    });
+  }
+
+  void _submit() {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) {
+      setState(() {
+        _titleError = '先写一个标题';
+      });
+      return;
+    }
+    final scheduledTime = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      _selectedTime.hour,
+      _selectedTime.minute,
+    );
+    Navigator.of(context).pop(
+      PlanDraft(
+        title: title,
+        detail: _detailController.text.trim().isEmpty
+            ? null
+            : _detailController.text.trim(),
+        scheduledTime: scheduledTime,
+        priority: _priority,
+        notifyEnabled: _notifyEnabled,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.colorsOf(context);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          MediaQuery.viewInsetsOf(context).bottom + 16,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: palette.surface,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: palette.textPrimary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  widget.item == null ? '新增计划' : '编辑计划',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _titleController,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: '计划标题',
+                    hintText: '例如：整理下周的待办',
+                    errorText: _titleError,
+                  ),
+                  onChanged: (_) {
+                    if (_titleError != null) {
+                      setState(() {
+                        _titleError = null;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _detailController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: '补充说明',
+                    hintText: '例如：先列 3 个最重要的事情',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickDate,
+                        icon: const Icon(
+                          Icons.calendar_today_outlined,
+                          size: 16,
+                        ),
+                        label: Text(fullDateLabel(_selectedDate)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickTime,
+                        icon: const Icon(Icons.schedule_rounded, size: 16),
+                        label: Text(_selectedTime.format(context)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  '优先级',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final value in [1, 2, 3])
+                      ChoiceChip(
+                        label: Text(_priorityLabel(value)),
+                        selected: _priority == value,
+                        onSelected: (_) {
+                          setState(() {
+                            _priority = value;
+                          });
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('为这条计划保留提醒'),
+                  value: _notifyEnabled,
+                  onChanged: (value) {
+                    setState(() {
+                      _notifyEnabled = value;
+                    });
+                  },
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          FocusScope.of(context).unfocus();
+                          Navigator.of(context).pop();
+                        },
+                        child: const Text('取消'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _submit,
+                        child: Text(widget.item == null ? '创建' : '保存'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -675,16 +712,16 @@ class _PlanSummaryCard extends StatelessWidget {
                 child: Text(
                   title,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               Text(
                 '${(completion * 100).round()}%',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: palette.primary,
-                    ),
+                  fontWeight: FontWeight.w800,
+                  color: palette.primary,
+                ),
               ),
             ],
           ),
@@ -713,7 +750,9 @@ class _PlanSummaryCard extends StatelessWidget {
             nextPending == null
                 ? emptyText
                 : '下一步更适合先做：${nextPending!.title} · ${_timeLabel(nextPending!.scheduledTime)}',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(height: 1.5),
           ),
         ],
       ),
@@ -755,8 +794,8 @@ class _DateNavigatorCard extends StatelessWidget {
                     Text(
                       '查看日期',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -764,8 +803,8 @@ class _DateNavigatorCard extends StatelessWidget {
                           ? '今天 · ${fullDateLabel(selectedDate)}'
                           : fullDateLabel(selectedDate),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: palette.textPrimary.withOpacity(0.72),
-                          ),
+                        color: palette.textPrimary.withValues(alpha: 0.72),
+                      ),
                     ),
                   ],
                 ),
@@ -779,7 +818,9 @@ class _DateNavigatorCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: palette.background,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: palette.textPrimary.withOpacity(0.06)),
+              border: Border.all(
+                color: palette.textPrimary.withValues(alpha: 0.06),
+              ),
             ),
             child: Row(
               children: [
@@ -795,16 +836,16 @@ class _DateNavigatorCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 Text(
                   weekdayLabel(selectedDate),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: palette.textPrimary.withOpacity(0.68),
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: palette.textPrimary.withValues(alpha: 0.68),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -848,9 +889,9 @@ class _PlanMetricChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -884,22 +925,22 @@ class _PlanToolbar extends StatelessWidget {
             ],
             selected: {filter},
             style: ButtonStyle(
-              backgroundColor: MaterialStateProperty.resolveWith((states) {
-                if (states.contains(MaterialState.selected)) {
-                  return palette.primary.withOpacity(0.14);
+              backgroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.selected)) {
+                  return palette.primary.withValues(alpha: 0.14);
                 }
                 return palette.surface;
               }),
-              foregroundColor: MaterialStateProperty.resolveWith((states) {
-                if (states.contains(MaterialState.selected)) {
+              foregroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.selected)) {
                   return palette.textPrimary;
                 }
-                return palette.textPrimary.withOpacity(0.7);
+                return palette.textPrimary.withValues(alpha: 0.7);
               }),
-              side: MaterialStateProperty.all(
-                BorderSide(color: palette.textPrimary.withOpacity(0.08)),
+              side: WidgetStateProperty.all(
+                BorderSide(color: palette.textPrimary.withValues(alpha: 0.08)),
               ),
-              padding: MaterialStateProperty.all(
+              padding: WidgetStateProperty.all(
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               ),
             ),
@@ -936,23 +977,25 @@ class _PlanToolbar extends StatelessWidget {
               color: palette.surface,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: palette.textPrimary.withOpacity(0.08),
+                color: palette.textPrimary.withValues(alpha: 0.08),
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  sort == _PlanSort.time ? Icons.schedule_rounded : Icons.flag_rounded,
+                  sort == _PlanSort.time
+                      ? Icons.schedule_rounded
+                      : Icons.flag_rounded,
                   size: 18,
-                  color: palette.textPrimary.withOpacity(0.72),
+                  color: palette.textPrimary.withValues(alpha: 0.72),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   sort.label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -964,10 +1007,7 @@ class _PlanToolbar extends StatelessWidget {
 }
 
 class _CompletionRecapCard extends StatelessWidget {
-  const _CompletionRecapCard({
-    required this.date,
-    required this.items,
-  });
+  const _CompletionRecapCard({required this.date, required this.items});
 
   final DateTime date;
   final List<PlanItem> items;
@@ -975,7 +1015,8 @@ class _CompletionRecapCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppTheme.colorsOf(context);
-    final ordered = [...items]..sort((a, b) => a.scheduledTime.compareTo(b.scheduledTime));
+    final ordered = [...items]
+      ..sort((a, b) => a.scheduledTime.compareTo(b.scheduledTime));
     final previewItems = ordered.take(3).toList();
     return Container(
       padding: const EdgeInsets.all(18),
@@ -988,16 +1029,16 @@ class _CompletionRecapCard extends StatelessWidget {
         children: [
           Text(
             _completionTitle(date, ordered.length),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(
             '这一天已经收掉的事情都在这里，回头看会更有实感。',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: palette.textPrimary.withOpacity(0.68),
-                ),
+              color: palette.textPrimary.withValues(alpha: 0.68),
+            ),
           ),
           const SizedBox(height: 12),
           for (final item in previewItems) ...[
@@ -1020,15 +1061,15 @@ class _CompletionRecapCard extends StatelessWidget {
                       Text(
                         item.title,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '${_timeLabel(item.scheduledTime)} · ${_priorityLabel(item.priority)}',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: palette.textPrimary.withOpacity(0.64),
-                            ),
+                          color: palette.textPrimary.withValues(alpha: 0.64),
+                        ),
                       ),
                     ],
                   ),
@@ -1042,8 +1083,8 @@ class _CompletionRecapCard extends StatelessWidget {
             Text(
               '还有 ${ordered.length - previewItems.length} 条已完成计划收在这一天里。',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: palette.textPrimary.withOpacity(0.66),
-                  ),
+                color: palette.textPrimary.withValues(alpha: 0.66),
+              ),
             ),
           ],
         ],
@@ -1053,10 +1094,7 @@ class _CompletionRecapCard extends StatelessWidget {
 }
 
 class _EmptyPlanState extends StatelessWidget {
-  const _EmptyPlanState({
-    required this.filter,
-    required this.date,
-  });
+  const _EmptyPlanState({required this.filter, required this.date});
 
   final _PlanFilter filter;
   final DateTime date;
@@ -1065,15 +1103,18 @@ class _EmptyPlanState extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppTheme.colorsOf(context);
     final text = switch (filter) {
-      _PlanFilter.all => isSameDay(date, AppClock.today)
-          ? '今天还没有计划，点右上角可以先加一条。'
-          : '${fullDateLabel(date)} 还没有计划，点右上角可以先加一条。',
-      _PlanFilter.pending => isSameDay(date, AppClock.today)
-          ? '当前没有待完成项目，今天已经轻下来一点了。'
-          : '${fullDateLabel(date)} 当前没有待完成项目。',
-      _PlanFilter.done => isSameDay(date, AppClock.today)
-          ? '还没有已完成项目，做完一条后这里会亮起来。'
-          : '${fullDateLabel(date)} 还没有已完成项目。',
+      _PlanFilter.all =>
+        isSameDay(date, AppClock.today)
+            ? '今天还没有计划，点右上角可以先加一条。'
+            : '${fullDateLabel(date)} 还没有计划，点右上角可以先加一条。',
+      _PlanFilter.pending =>
+        isSameDay(date, AppClock.today)
+            ? '当前没有待完成项目，今天已经轻下来一点了。'
+            : '${fullDateLabel(date)} 当前没有待完成项目。',
+      _PlanFilter.done =>
+        isSameDay(date, AppClock.today)
+            ? '还没有已完成项目，做完一条后这里会亮起来。'
+            : '${fullDateLabel(date)} 还没有已完成项目。',
     };
 
     return Container(
@@ -1086,13 +1127,15 @@ class _EmptyPlanState extends StatelessWidget {
         children: [
           Icon(
             Icons.inbox_rounded,
-            color: palette.textPrimary.withOpacity(0.5),
+            color: palette.textPrimary.withValues(alpha: 0.5),
           ),
           const SizedBox(height: 10),
           Text(
             text,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(height: 1.5),
           ),
         ],
       ),
@@ -1153,29 +1196,28 @@ class _PlanTile extends StatelessWidget {
                     Text(
                       item.title,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            decoration: item.isDone ? TextDecoration.lineThrough : null,
-                            color: item.isDone
-                                ? palette.textPrimary.withOpacity(0.45)
-                                : palette.textPrimary,
-                          ),
+                        decoration: item.isDone
+                            ? TextDecoration.lineThrough
+                            : null,
+                        color: item.isDone
+                            ? palette.textPrimary.withValues(alpha: 0.45)
+                            : palette.textPrimary,
+                      ),
                     ),
                     if ((item.detail ?? '').trim().isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
                         item.detail!,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: palette.textPrimary.withOpacity(0.66),
-                              height: 1.45,
-                            ),
+                          color: palette.textPrimary.withValues(alpha: 0.66),
+                          height: 1.45,
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
-              _PlanActionsMenu(
-                onEdit: onEdit,
-                onDelete: onDelete,
-              ),
+              _PlanActionsMenu(onEdit: onEdit, onDelete: onDelete),
             ],
           ),
           const SizedBox(height: 12),
@@ -1195,8 +1237,9 @@ class _PlanTile extends StatelessWidget {
                       label: _priorityLabel(item.priority),
                     ),
                     _PlanInfoChip(
-                      icon:
-                          item.isDone ? Icons.done_all_rounded : Icons.hourglass_bottom_rounded,
+                      icon: item.isDone
+                          ? Icons.done_all_rounded
+                          : Icons.hourglass_bottom_rounded,
                       label: item.isDone ? '已完成' : '待处理',
                     ),
                   ],
@@ -1213,8 +1256,8 @@ class _PlanTile extends StatelessWidget {
                       : Icons.notifications_off_outlined,
                   size: 18,
                   color: remindersEnabled
-                      ? palette.textPrimary.withOpacity(0.65)
-                      : palette.textPrimary.withOpacity(0.35),
+                      ? palette.textPrimary.withValues(alpha: 0.65)
+                      : palette.textPrimary.withValues(alpha: 0.35),
                 ),
               ),
             ],
@@ -1264,32 +1307,31 @@ class _UpcomingPlanTile extends StatelessWidget {
                     Text(
                       '${weekdayLabel(item.scheduledTime)} · ${item.title}',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     if ((item.detail ?? '').trim().isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
                         item.detail!,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: palette.textPrimary.withOpacity(0.66),
-                              height: 1.45,
-                            ),
+                          color: palette.textPrimary.withValues(alpha: 0.66),
+                          height: 1.45,
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
-              _PlanActionsMenu(
-                onEdit: onEdit,
-                onDelete: onDelete,
-              ),
+              _PlanActionsMenu(onEdit: onEdit, onDelete: onDelete),
             ],
           ),
           const SizedBox(height: 8),
           Text(
             '约在 ${_timeLabel(item.scheduledTime)}，跟我和$companionName说一声就行，我会继续帮你拆成更轻的待办。',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(height: 1.5),
           ),
           const SizedBox(height: 10),
           Row(
@@ -1300,7 +1342,8 @@ class _UpcomingPlanTile extends StatelessWidget {
                 children: [
                   _PlanInfoChip(
                     icon: Icons.schedule_rounded,
-                    label: '${dayLabel(item.scheduledTime)} ${_timeLabel(item.scheduledTime)}',
+                    label:
+                        '${dayLabel(item.scheduledTime)} ${_timeLabel(item.scheduledTime)}',
                   ),
                   _PlanInfoChip(
                     icon: Icons.flag_outlined,
@@ -1320,8 +1363,8 @@ class _UpcomingPlanTile extends StatelessWidget {
                       : Icons.notifications_off_outlined,
                   size: 18,
                   color: remindersEnabled
-                      ? palette.textPrimary.withOpacity(0.65)
-                      : palette.textPrimary.withOpacity(0.35),
+                      ? palette.textPrimary.withValues(alpha: 0.65)
+                      : palette.textPrimary.withValues(alpha: 0.35),
                 ),
               ),
             ],
@@ -1333,10 +1376,7 @@ class _UpcomingPlanTile extends StatelessWidget {
 }
 
 class _PlanActionsMenu extends StatelessWidget {
-  const _PlanActionsMenu({
-    required this.onEdit,
-    required this.onDelete,
-  });
+  const _PlanActionsMenu({required this.onEdit, required this.onDelete});
 
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -1356,14 +1396,8 @@ class _PlanActionsMenu extends StatelessWidget {
         }
       },
       itemBuilder: (context) => const [
-        PopupMenuItem(
-          value: _PlanMenuAction.edit,
-          child: Text('编辑'),
-        ),
-        PopupMenuItem(
-          value: _PlanMenuAction.delete,
-          child: Text('删除'),
-        ),
+        PopupMenuItem(value: _PlanMenuAction.edit, child: Text('编辑')),
+        PopupMenuItem(value: _PlanMenuAction.delete, child: Text('删除')),
       ],
       icon: const Icon(Icons.more_horiz_rounded),
     );
@@ -1371,10 +1405,7 @@ class _PlanActionsMenu extends StatelessWidget {
 }
 
 class _PlanInfoChip extends StatelessWidget {
-  const _PlanInfoChip({
-    required this.icon,
-    required this.label,
-  });
+  const _PlanInfoChip({required this.icon, required this.label});
 
   final IconData icon;
   final String label;
@@ -1391,13 +1422,17 @@ class _PlanInfoChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: palette.textPrimary.withOpacity(0.72)),
+          Icon(
+            icon,
+            size: 14,
+            color: palette.textPrimary.withValues(alpha: 0.72),
+          ),
           const SizedBox(width: 6),
           Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: palette.textPrimary.withOpacity(0.78),
-                ),
+              color: palette.textPrimary.withValues(alpha: 0.78),
+            ),
           ),
         ],
       ),
@@ -1405,11 +1440,7 @@ class _PlanInfoChip extends StatelessWidget {
   }
 }
 
-enum _PlanFilter {
-  all,
-  pending,
-  done,
-}
+enum _PlanFilter { all, pending, done }
 
 enum _PlanSort {
   time('按时间'),
@@ -1420,10 +1451,7 @@ enum _PlanSort {
   final String label;
 }
 
-enum _PlanMenuAction {
-  edit,
-  delete,
-}
+enum _PlanMenuAction { edit, delete }
 
 String _headerTitle(DateTime date) {
   if (isSameDay(date, AppClock.today)) {

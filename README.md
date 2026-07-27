@@ -47,7 +47,7 @@ flutter build apk
 ```bash
 cd server
 .venv\Scripts\activate
-python -m uvicorn main:app --host 127.0.0.1 --port 8001 --reload
+python -m uvicorn main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
 2. 启动前端：
@@ -59,5 +59,7 @@ flutter run -d chrome
 3. 在 App 的“我的”页面确认 API 地址：
 
 ```text
-http://127.0.0.1:8001
+http://192.168.1.19:8001
 ```
+
+如果你是把 APK 安装到手机真机上，这里一定要填写电脑的局域网 IP，不能写 `localhost` 或 `127.0.0.1`。

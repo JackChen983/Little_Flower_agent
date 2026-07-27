@@ -1,4 +1,4 @@
-/// 聊天会话摘要，供会话切换列表展示。
+// 聊天会话摘要，供会话切换列表展示。
 class ChatSessionSummary {
   const ChatSessionSummary({
     required this.id,

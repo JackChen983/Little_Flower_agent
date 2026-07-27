@@ -1,4 +1,4 @@
-/// 单条聊天气泡组件，负责区分用户消息、陪伴回复和计划卡消息。
+// 单条聊天气泡组件，负责区分用户消息、陪伴回复和计划卡消息。
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme.dart';
@@ -23,9 +23,14 @@ class ChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppTheme.colorsOf(context);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final compact = screenWidth < 390;
     final isUser = message.isUser;
     final alignment = isUser ? Alignment.centerRight : Alignment.centerLeft;
     final bubbleColor = isUser ? palette.userBubble : palette.assistantBubble;
+    final maxBubbleWidth = (screenWidth * (compact ? 0.82 : 0.78))
+        .clamp(248.0, 360.0)
+        .toDouble();
     final borderRadius = BorderRadius.only(
       topLeft: const Radius.circular(20),
       topRight: const Radius.circular(20),
@@ -36,21 +41,27 @@ class ChatBubble extends StatelessWidget {
     return Align(
       alignment: alignment,
       child: Column(
-        crossAxisAlignment:
-            isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: isUser
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
         children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
+            constraints: BoxConstraints(maxWidth: maxBubbleWidth),
             child: GestureDetector(
               onLongPress: onLongPress,
               child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 14 : 16,
+                  compact ? 12 : 14,
+                  compact ? 14 : 16,
+                  compact ? 10 : 12,
+                ),
                 decoration: BoxDecoration(
                   color: bubbleColor,
                   borderRadius: borderRadius,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
+                      color: Colors.black.withValues(alpha: 0.04),
                       blurRadius: 12,
                       offset: const Offset(0, 5),
                     ),
@@ -64,23 +75,27 @@ class ChatBubble extends StatelessWidget {
                       Text(
                         _labelForMessage(message),
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: palette.textPrimary.withOpacity(0.52),
-                              fontWeight: FontWeight.w700,
-                            ),
+                          color: palette.textPrimary.withValues(alpha: 0.52),
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: compact ? 4 : 6),
                     ],
                     if (message.content.isNotEmpty)
                       Text(
                         message.content,
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              height: 1.58,
-                            ),
+                        style:
+                            (compact
+                                    ? Theme.of(context).textTheme.bodyMedium
+                                    : Theme.of(context).textTheme.bodyLarge)
+                                ?.copyWith(height: compact ? 1.5 : 1.58),
                       ),
                     if (message.planCard case final planCard?) ...[
-                      if (message.content.isNotEmpty) const SizedBox(height: 12),
+                      if (message.content.isNotEmpty)
+                        SizedBox(height: compact ? 10 : 12),
                       _PlanCard(
                         planCard: planCard,
+                        compact: compact,
                         onAccept: onAcceptPlan,
                         onAdjust: onAdjustPlan,
                       ),
@@ -89,7 +104,7 @@ class ChatBubble extends StatelessWidget {
                         message.content.isEmpty) ...[
                       _StreamingHint(
                         label: '正在整理回复',
-                        color: palette.textPrimary.withOpacity(0.66),
+                        color: palette.textPrimary.withValues(alpha: 0.66),
                       ),
                     ],
                     if (message.status == MessageStatus.failed) ...[
@@ -97,8 +112,8 @@ class ChatBubble extends StatelessWidget {
                       Text(
                         '这条回复中途停住了，可以再发一次。',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: palette.textPrimary.withOpacity(0.56),
-                            ),
+                          color: palette.textPrimary.withValues(alpha: 0.56),
+                        ),
                       ),
                     ],
                   ],
@@ -106,14 +121,15 @@ class ChatBubble extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: compact ? 4 : 6),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
               timeLabel,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: palette.textPrimary.withOpacity(0.5),
-                  ),
+                color: palette.textPrimary.withValues(alpha: 0.5),
+                fontSize: compact ? 11.5 : null,
+              ),
             ),
           ),
         ],
@@ -132,10 +148,7 @@ class ChatBubble extends StatelessWidget {
 }
 
 class _StreamingHint extends StatelessWidget {
-  const _StreamingHint({
-    required this.label,
-    required this.color,
-  });
+  const _StreamingHint({required this.label, required this.color});
 
   final String label;
   final Color color;
@@ -150,7 +163,7 @@ class _StreamingHint extends StatelessWidget {
             width: 6,
             height: 6,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.42 + index * 0.16),
+              color: color.withValues(alpha: 0.42 + index * 0.16),
               shape: BoxShape.circle,
             ),
           ),
@@ -160,9 +173,9 @@ class _StreamingHint extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
+            color: color,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );
@@ -172,11 +185,13 @@ class _StreamingHint extends StatelessWidget {
 class _PlanCard extends StatelessWidget {
   const _PlanCard({
     required this.planCard,
+    required this.compact,
     this.onAccept,
     this.onAdjust,
   });
 
   final PlanCardData planCard;
+  final bool compact;
   final VoidCallback? onAccept;
   final VoidCallback? onAdjust;
 
@@ -184,7 +199,7 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppTheme.colorsOf(context);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.all(compact ? 12 : 14),
       decoration: BoxDecoration(
         color: palette.background,
         borderRadius: BorderRadius.circular(16),
@@ -194,19 +209,21 @@ class _PlanCard extends StatelessWidget {
         children: [
           Text(
             planCard.title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style:
+                (compact
+                        ? Theme.of(context).textTheme.titleSmall
+                        : Theme.of(context).textTheme.titleMedium)
+                    ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           Text(
             planCard.subtitle,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: palette.textPrimary.withOpacity(0.7),
-                  height: 1.4,
-                ),
+              color: palette.textPrimary.withValues(alpha: 0.7),
+              height: 1.4,
+            ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: compact ? 10 : 12),
           for (final task in planCard.tasks) ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -222,21 +239,23 @@ class _PlanCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     task.title,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: compact
+                        ? Theme.of(context).textTheme.bodySmall
+                        : Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   task.timeLabel,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: palette.textPrimary.withOpacity(0.6),
-                      ),
+                    color: palette.textPrimary.withValues(alpha: 0.6),
+                  ),
                 ),
               ],
             ),
-            if (task != planCard.tasks.last) const SizedBox(height: 10),
+            if (task != planCard.tasks.last) SizedBox(height: compact ? 8 : 10),
           ],
-          const SizedBox(height: 14),
+          SizedBox(height: compact ? 12 : 14),
           Row(
             children: [
               Expanded(

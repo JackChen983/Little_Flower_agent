@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../../../core/constants/api_paths.dart';
+import '../../../core/network/backend_base_url.dart';
 import '../../../core/storage/app_prefs.dart';
 import '../domain/chat_mode.dart';
 import '../domain/chat_session.dart';
@@ -18,8 +19,9 @@ class ApiChatRepository extends MockChatRepository {
   ApiChatRepository({
     required SettingsRepository settingsRepository,
     http.Client? client,
-  })  : _settingsRepository = settingsRepository,
-        _client = client ?? http.Client();
+  }) : this._(settingsRepository, client ?? http.Client());
+
+  ApiChatRepository._(this._settingsRepository, this._client);
 
   static const _sessionsKey = 'chat.sessions';
   static const _currentSessionKey = 'chat.current_session';
@@ -27,12 +29,25 @@ class ApiChatRepository extends MockChatRepository {
 
   final SettingsRepository _settingsRepository;
   final http.Client _client;
+  String? _cachedBaseUrl;
+  String? _cachedBaseUrlIssue;
+  DateTime? _baseUrlResolvedAt;
 
   @override
   Future<String> restoreCurrentSessionId() async {
     final baseUrl = await _resolveBaseUrl();
     if (baseUrl == null) {
       return super.restoreCurrentSessionId();
+    }
+
+    final localSessions = _readLocalSessions();
+    if (localSessions.isNotEmpty) {
+      final stored = AppPrefs.instance.getString(_currentSessionKey);
+      final resolved = localSessions.any((session) => session.id == stored)
+          ? stored!
+          : localSessions.first.id;
+      await _persistCurrentSessionId(resolved);
+      return resolved;
     }
 
     try {
@@ -63,6 +78,11 @@ class ApiChatRepository extends MockChatRepository {
       return super.listSessions();
     }
 
+    final localSessions = _readLocalSessions();
+    if (localSessions.isNotEmpty) {
+      return localSessions;
+    }
+
     try {
       final sessions = await _fetchSessions(baseUrl);
       await _persistSessions(sessions);
@@ -79,15 +99,16 @@ class ApiChatRepository extends MockChatRepository {
       return super.restoreMessages(sessionId);
     }
 
+    final cached = _readLocalMessages(sessionId);
+    if (cached != null) {
+      return cached;
+    }
+
     try {
       final messages = await _fetchMessages(baseUrl, sessionId);
       await _persistMessages(sessionId, messages);
       return messages;
     } on ChatRepositoryException {
-      final cached = _readLocalMessages(sessionId);
-      if (cached != null) {
-        return cached;
-      }
       return super.restoreMessages(sessionId);
     }
   }
@@ -96,26 +117,44 @@ class ApiChatRepository extends MockChatRepository {
   Future<void> saveMessages({
     required String sessionId,
     required List<Message> messages,
+    bool syncRemote = true,
   }) async {
     await _persistMessages(sessionId, messages);
-
-    final baseUrl = await _resolveBaseUrl();
-    if (baseUrl == null) {
-      await super.saveMessages(sessionId: sessionId, messages: messages);
-      return;
-    }
-
     final title = _resolveSessionTitle(
       sessionId: sessionId,
       messages: messages,
     );
+    await _upsertLocalSession(
+      sessionId: sessionId,
+      title: title,
+      preview: _resolvePreview(messages),
+      messageCount: messages.length,
+      updatedAt: messages.isEmpty ? DateTime.now() : messages.last.time,
+    );
+
+    if (!syncRemote) {
+      return;
+    }
+
+    final baseUrl = await _resolveBaseUrl();
+    if (baseUrl == null) {
+      await super.saveMessages(
+        sessionId: sessionId,
+        messages: messages,
+        syncRemote: syncRemote,
+      );
+      return;
+    }
+
     try {
       await _syncMessagesRemote(baseUrl, sessionId, messages);
       await _patchSession(baseUrl, sessionId, {'title': title});
-      final sessions = await _fetchSessions(baseUrl);
-      await _persistSessions(sessions);
     } on ChatRepositoryException {
-      await super.saveMessages(sessionId: sessionId, messages: messages);
+      await super.saveMessages(
+        sessionId: sessionId,
+        messages: messages,
+        syncRemote: syncRemote,
+      );
     }
   }
 
@@ -129,8 +168,13 @@ class ApiChatRepository extends MockChatRepository {
     final created = await _createSessionRemote(baseUrl, title: title);
     await _persistCurrentSessionId(created.id);
     await _persistMessages(created.id, const []);
-    final sessions = await _fetchSessions(baseUrl);
-    await _persistSessions(sessions);
+    await _upsertLocalSession(
+      sessionId: created.id,
+      title: created.title,
+      preview: created.preview,
+      messageCount: created.messageCount,
+      updatedAt: created.updatedAt,
+    );
     return created.id;
   }
 
@@ -146,8 +190,7 @@ class ApiChatRepository extends MockChatRepository {
     }
 
     await _patchSession(baseUrl, sessionId, {'title': title.trim()});
-    final sessions = await _fetchSessions(baseUrl);
-    await _persistSessions(sessions);
+    await _renameLocalSession(sessionId: sessionId, title: title.trim());
   }
 
   @override
@@ -187,8 +230,13 @@ class ApiChatRepository extends MockChatRepository {
 
     await _postWithoutBody(_buildUri(baseUrl, _sessionClearPath(sessionId)));
     await _persistMessages(sessionId, const []);
-    final sessions = await _fetchSessions(baseUrl);
-    await _persistSessions(sessions);
+    await _upsertLocalSession(
+      sessionId: sessionId,
+      title: '新的聊天',
+      preview: '',
+      messageCount: 0,
+      updatedAt: DateTime.now(),
+    );
   }
 
   @override
@@ -204,30 +252,32 @@ class ApiChatRepository extends MockChatRepository {
     required List<Message> history,
     required ChatReplyContext context,
   }) async* {
-    final baseUrl = await _resolveBaseUrl();
+    final baseUrl = await _resolveBaseUrl(strict: true);
     if (baseUrl == null) {
       throw const ChatRepositoryException('还没有配置后端地址，请先在“我的”页面填写接口地址。');
     }
 
-    final request = http.Request(
-      'POST',
-      Uri.parse('$baseUrl${ApiPaths.chatStream}'),
-    )
-      ..headers.addAll(_jsonHeaders(accept: 'text/event-stream'))
-      ..body = jsonEncode({
-        'session_id': sessionId,
-        'content': input,
-        'history_hint': _buildHistoryHint(history),
-        'mode_hint': mode.name,
-      });
+    final request =
+        http.Request('POST', Uri.parse('$baseUrl${ApiPaths.chatStream}'))
+          ..headers.addAll(_jsonHeaders(accept: 'text/event-stream'))
+          ..body = jsonEncode({
+            'session_id': sessionId,
+            'content': input,
+            'history_hint': _buildHistoryHint(history),
+            'mode_hint': mode.name,
+          });
 
     try {
-      final response = await _client.send(request).timeout(const Duration(seconds: 45));
+      final response = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 45));
       if (response.statusCode == 401) {
         throw const ChatRepositoryException('后端鉴权失败，请检查 Bearer Token 配置。');
       }
       if (response.statusCode >= 500) {
-        throw ChatRepositoryException('后端服务暂时异常（${response.statusCode}），请稍后再试。');
+        throw ChatRepositoryException(
+          '后端服务暂时异常（${response.statusCode}），请稍后再试。',
+        );
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final detail = await response.stream.bytesToString();
@@ -268,20 +318,28 @@ class ApiChatRepository extends MockChatRepository {
     }
   }
 
-  Future<String?> _resolveBaseUrl() async {
-    final profile = await _settingsRepository.loadProfile();
-    return _normalizeBaseUrl(profile.apiBaseUrl);
-  }
+  Future<String?> _resolveBaseUrl({bool strict = false}) async {
+    final now = DateTime.now();
+    if (_baseUrlResolvedAt != null &&
+        now.difference(_baseUrlResolvedAt!) < const Duration(seconds: 5)) {
+      if (_cachedBaseUrlIssue != null && strict) {
+        throw ChatRepositoryException(_cachedBaseUrlIssue!);
+      }
+      return _cachedBaseUrl;
+    }
 
-  String? _normalizeBaseUrl(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) {
+    final profile = await _settingsRepository.loadProfile();
+    final issue = validateBackendBaseUrl(profile.apiBaseUrl);
+    _cachedBaseUrlIssue = issue;
+    _cachedBaseUrl = normalizeBackendBaseUrl(profile.apiBaseUrl);
+    _baseUrlResolvedAt = now;
+    if (issue != null) {
+      if (strict) {
+        throw ChatRepositoryException(issue);
+      }
       return null;
     }
-    if (trimmed.endsWith('/')) {
-      return trimmed.substring(0, trimmed.length - 1);
-    }
-    return trimmed;
+    return _cachedBaseUrl;
   }
 
   Uri _buildUri(String baseUrl, String path) {
@@ -452,7 +510,10 @@ class ApiChatRepository extends MockChatRepository {
     );
   }
 
-  Future<void> _persistMessages(String sessionId, List<Message> messages) async {
+  Future<void> _persistMessages(
+    String sessionId,
+    List<Message> messages,
+  ) async {
     await AppPrefs.instance.setString(
       '$_messagesPrefix$sessionId',
       jsonEncode(messages.map((message) => message.toJson()).toList()),
@@ -473,18 +534,23 @@ class ApiChatRepository extends MockChatRepository {
         .toList();
   }
 
-  ChatSessionSummary? _readLocalSession(String sessionId) {
+  List<ChatSessionSummary> _readLocalSessions() {
     final raw = AppPrefs.instance.getString(_sessionsKey);
     if (raw == null || raw.isEmpty) {
-      return null;
+      return const [];
     }
-    final sessions = (jsonDecode(raw) as List<dynamic>)
+    return (jsonDecode(raw) as List<dynamic>)
         .map(
           (item) => ChatSessionSummary.fromJson(
             Map<String, dynamic>.from(item as Map),
           ),
         )
-        .toList();
+        .toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
+
+  ChatSessionSummary? _readLocalSession(String sessionId) {
+    final sessions = _readLocalSessions();
     for (final session in sessions) {
       if (session.id == sessionId) {
         return session;
@@ -515,6 +581,65 @@ class ApiChatRepository extends MockChatRepository {
     return '新的聊天';
   }
 
+  String _resolvePreview(List<Message> messages) {
+    for (final message in messages.reversed) {
+      final content = message.content.trim();
+      if (content.isNotEmpty) {
+        return content;
+      }
+    }
+    return '';
+  }
+
+  Future<void> _upsertLocalSession({
+    required String sessionId,
+    required String title,
+    required String preview,
+    required int messageCount,
+    required DateTime updatedAt,
+  }) async {
+    final sessions = _readLocalSessions();
+    final next = [
+      for (final session in sessions)
+        if (session.id == sessionId)
+          session.copyWith(
+            title: title,
+            preview: preview,
+            messageCount: messageCount,
+            updatedAt: updatedAt,
+          )
+        else
+          session,
+    ];
+    if (!next.any((session) => session.id == sessionId)) {
+      next.add(
+        ChatSessionSummary(
+          id: sessionId,
+          title: title,
+          updatedAt: updatedAt,
+          preview: preview,
+          messageCount: messageCount,
+        ),
+      );
+    }
+    await _persistSessions(next);
+  }
+
+  Future<void> _renameLocalSession({
+    required String sessionId,
+    required String title,
+  }) async {
+    final sessions = _readLocalSessions();
+    final next = [
+      for (final session in sessions)
+        if (session.id == sessionId)
+          session.copyWith(title: title, updatedAt: DateTime.now())
+        else
+          session,
+    ];
+    await _persistSessions(next);
+  }
+
   bool _isDefaultTitle(String title) {
     return title == '新的聊天' || title.startsWith('新的聊天 ');
   }
@@ -536,10 +661,11 @@ class ApiChatRepository extends MockChatRepository {
     return lines.join('\n');
   }
 
-  Stream<Map<String, dynamic>> _parseSseEvents(Stream<List<int>> source) async* {
-    await for (final line in source
-        .transform(utf8.decoder)
-        .transform(const LineSplitter())) {
+  Stream<Map<String, dynamic>> _parseSseEvents(
+    Stream<List<int>> source,
+  ) async* {
+    await for (final line
+        in source.transform(utf8.decoder).transform(const LineSplitter())) {
       final trimmed = line.trim();
       if (!trimmed.startsWith('data:')) {
         continue;
@@ -590,14 +716,18 @@ class ApiChatRepository extends MockChatRepository {
     return ChatSessionSummary(
       id: json['id'] as String,
       title: json['title'] as String? ?? '新的聊天',
-      updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '') ?? DateTime.now(),
+      updatedAt:
+          DateTime.tryParse(json['updated_at'] as String? ?? '') ??
+          DateTime.now(),
       preview: json['preview'] as String? ?? '',
       messageCount: (json['message_count'] as num?)?.toInt() ?? 0,
     );
   }
 
   Message _mapMessage(Map<String, dynamic> json) {
-    final msgType = (json['msg_type'] as String? ?? 'chat').trim().toLowerCase();
+    final msgType = (json['msg_type'] as String? ?? 'chat')
+        .trim()
+        .toLowerCase();
     final status = (json['status'] as String? ?? 'done').trim();
     final planCard = json['plan_card'];
     return Message(
@@ -606,7 +736,9 @@ class ApiChatRepository extends MockChatRepository {
           ? MessageRole.user
           : MessageRole.assistant,
       content: json['content'] as String? ?? '',
-      time: DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime.now(),
+      time:
+          DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
       type: switch (msgType) {
         'diary' => MessageType.diary,
         'plan' => MessageType.planCard,

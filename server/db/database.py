@@ -42,6 +42,30 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
 
 async def _ensure_compatibility_columns(connection) -> None:
     """为旧版本数据库补齐新增字段，避免升级后启动失败。"""
+    await connection.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_messages_user_session_created "
+            "ON messages (user_id, session_id, created_at)"
+        )
+    )
+    await connection.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_chat_sessions_user_updated "
+            "ON chat_sessions (user_id, updated_at)"
+        )
+    )
+    await connection.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_plans_user_scheduled "
+            "ON plans (user_id, scheduled_time)"
+        )
+    )
+    await connection.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_diaries_user_date "
+            "ON diaries (user_id, date)"
+        )
+    )
     await _ensure_column(
         connection,
         table_name="chat_sessions",

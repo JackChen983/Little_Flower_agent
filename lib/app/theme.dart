@@ -134,7 +134,8 @@ class AppThemePalette extends ThemeExtension<AppThemePalette> {
       secondary: Color.lerp(secondary, other.secondary, t) ?? secondary,
       surface: Color.lerp(surface, other.surface, t) ?? surface,
       assistantBubble:
-          Color.lerp(assistantBubble, other.assistantBubble, t) ?? assistantBubble,
+          Color.lerp(assistantBubble, other.assistantBubble, t) ??
+          assistantBubble,
       userBubble: Color.lerp(userBubble, other.userBubble, t) ?? userBubble,
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t) ?? textPrimary,
     );
@@ -150,51 +151,53 @@ class AppTheme {
       brightness: Brightness.light,
     );
     final baseTextTheme = Typography.blackMountainView;
-    final textTheme = baseTextTheme.copyWith(
-      headlineSmall: baseTextTheme.headlineSmall?.copyWith(
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-      ),
-      titleLarge: baseTextTheme.titleLarge?.copyWith(
-        fontSize: 21,
-        fontWeight: FontWeight.w700,
-      ),
-      titleMedium: baseTextTheme.titleMedium?.copyWith(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-      ),
-      titleSmall: baseTextTheme.titleSmall?.copyWith(
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-      ),
-      bodyLarge: baseTextTheme.bodyLarge?.copyWith(
-        fontSize: 17,
-        height: 1.5,
-      ),
-      bodyMedium: baseTextTheme.bodyMedium?.copyWith(
-        fontSize: 15.5,
-        height: 1.5,
-      ),
-      bodySmall: baseTextTheme.bodySmall?.copyWith(
-        fontSize: 13.5,
-        height: 1.45,
-      ),
-      labelLarge: baseTextTheme.labelLarge?.copyWith(
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-      ),
-      labelMedium: baseTextTheme.labelMedium?.copyWith(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w600,
-      ),
-      labelSmall: baseTextTheme.labelSmall?.copyWith(
-        fontSize: 12.5,
-        fontWeight: FontWeight.w600,
-      ),
-    ).apply(
-      bodyColor: palette.textPrimary,
-      displayColor: palette.textPrimary,
-    );
+    final textTheme = baseTextTheme
+        .copyWith(
+          headlineSmall: baseTextTheme.headlineSmall?.copyWith(
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+          ),
+          titleLarge: baseTextTheme.titleLarge?.copyWith(
+            fontSize: 21,
+            fontWeight: FontWeight.w700,
+          ),
+          titleMedium: baseTextTheme.titleMedium?.copyWith(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
+          titleSmall: baseTextTheme.titleSmall?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+          bodyLarge: baseTextTheme.bodyLarge?.copyWith(
+            fontSize: 17,
+            height: 1.5,
+          ),
+          bodyMedium: baseTextTheme.bodyMedium?.copyWith(
+            fontSize: 15.5,
+            height: 1.5,
+          ),
+          bodySmall: baseTextTheme.bodySmall?.copyWith(
+            fontSize: 13.5,
+            height: 1.45,
+          ),
+          labelLarge: baseTextTheme.labelLarge?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+          labelMedium: baseTextTheme.labelMedium?.copyWith(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
+          labelSmall: baseTextTheme.labelSmall?.copyWith(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+          ),
+        )
+        .apply(
+          bodyColor: palette.textPrimary,
+          displayColor: palette.textPrimary,
+        );
 
     final colorScheme = base.copyWith(
       primary: palette.primary,
@@ -213,28 +216,24 @@ class AppTheme {
         color: palette.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: palette.surface,
-        indicatorColor: palette.primary.withOpacity(0.16),
-        labelTextStyle: MaterialStateProperty.resolveWith((states) {
-          final selected = states.contains(MaterialState.selected);
+        indicatorColor: palette.primary.withValues(alpha: 0.16),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontSize: 13.5,
+            fontSize: 12.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected
                 ? palette.textPrimary
-                : palette.textPrimary.withOpacity(0.7),
+                : palette.textPrimary.withValues(alpha: 0.7),
           );
         }),
       ),
       chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         side: BorderSide.none,
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -242,7 +241,7 @@ class AppTheme {
         fillColor: palette.surface,
         hintStyle: TextStyle(
           fontSize: 15,
-          color: palette.textPrimary.withOpacity(0.5),
+          color: palette.textPrimary.withValues(alpha: 0.5),
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
@@ -254,7 +253,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide(color: palette.primary.withOpacity(0.4)),
+          borderSide: BorderSide(color: palette.primary.withValues(alpha: 0.4)),
         ),
       ),
     );

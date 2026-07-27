@@ -21,8 +21,9 @@ final planRepositoryProvider = Provider<PlanRepository>((ref) {
 });
 
 /// 计划页主控制器，负责日期筛选、创建编辑和提醒同步。
-final planControllerProvider =
-    NotifierProvider<PlanController, PlanState>(PlanController.new);
+final planControllerProvider = NotifierProvider<PlanController, PlanState>(
+  PlanController.new,
+);
 
 /// 计划页状态：当前选中日期和时间线列表。
 class PlanState {
@@ -44,11 +45,7 @@ class PlanState {
     return items.where((item) => !isSameDay(item.scheduledTime, date)).toList();
   }
 
-  PlanState copyWith({
-    DateTime? date,
-    List<PlanItem>? items,
-    bool? isLoading,
-  }) {
+  PlanState copyWith({DateTime? date, List<PlanItem>? items, bool? isLoading}) {
     return PlanState(
       date: date ?? this.date,
       items: items ?? this.items,
@@ -69,13 +66,8 @@ class PlanController extends Notifier<PlanState> {
     _reminderService = ref.read(reminderServiceProvider);
     _settingsRepository = ref.read(settingsRepositoryProvider);
     final today = AppClock.today;
-    final nextState = PlanState(
-      date: today,
-      items: const [],
-      isLoading: true,
-    );
-    unawaited(_reloadTimelineSafely(today));
-    unawaited(_syncRemindersSafely());
+    final nextState = PlanState(date: today, items: const [], isLoading: true);
+    unawaited(_bootstrap(today));
     return nextState;
   }
 
@@ -84,29 +76,34 @@ class PlanController extends Notifier<PlanState> {
     final current = state.items.firstWhere((item) => item.id == id);
     final nextStatus = current.isDone ? PlanStatus.pending : PlanStatus.done;
     final updated = await _repository.updateStatus(id: id, status: nextStatus);
-    state = state.copyWith(items: [
-      for (final item in state.items) if (item.id == id) updated else item,
-    ], isLoading: false);
-    await _syncReminders();
+    final nextItems = [
+      for (final item in state.items)
+        if (item.id == id) updated else item,
+    ];
+    state = state.copyWith(items: nextItems, isLoading: false);
+    await _syncReminders(items: nextItems);
   }
 
   /// 新建计划后重新读取时间线，保持排序一致。
   Future<void> createPlan(PlanDraft draft) async {
-    await _repository.createPlan(draft: draft);
-    await _reloadTimeline(state.date);
-    await _syncReminders();
+    final created = await _repository.createPlan(draft: draft);
+    final nextItems = _upsertItem(state.items, created);
+    state = state.copyWith(items: nextItems, isLoading: false);
+    await _syncReminders(items: state.items);
   }
 
   Future<void> updatePlan(PlanItem item) async {
-    await _repository.updatePlan(item: item);
-    await _reloadTimeline(state.date);
-    await _syncReminders();
+    final updated = await _repository.updatePlan(item: item);
+    final nextItems = _replaceTimelineItem(state.items, updated);
+    state = state.copyWith(items: nextItems, isLoading: false);
+    await _syncReminders(items: state.items);
   }
 
   Future<void> deletePlan(String id) async {
     await _repository.deletePlan(id);
-    await _reloadTimeline(state.date);
-    await _syncReminders();
+    final nextItems = state.items.where((item) => item.id != id).toList();
+    state = state.copyWith(items: nextItems, isLoading: false);
+    await _syncReminders(items: state.items);
   }
 
   void selectDate(DateTime date) {
@@ -117,9 +114,13 @@ class PlanController extends Notifier<PlanState> {
 
   /// 接受聊天中产出的计划卡，将其正式落成计划条目。
   Future<void> acceptPlanCard(PlanCardData planCard) async {
-    await _repository.acceptPlanCard(planCard);
-    await _reloadTimeline(state.date);
-    await _syncReminders();
+    final created = await _repository.acceptPlanCard(planCard);
+    var nextItems = state.items;
+    for (final item in created) {
+      nextItems = _upsertItem(nextItems, item);
+    }
+    state = state.copyWith(items: nextItems, isLoading: false);
+    await _syncReminders(items: state.items);
   }
 
   Future<void> toggleReminder(String id) async {
@@ -128,22 +129,23 @@ class PlanController extends Notifier<PlanState> {
       id: id,
       notifyEnabled: !current.notifyEnabled,
     );
-    state = state.copyWith(items: [
-      for (final item in state.items) if (item.id == id) updated else item,
-    ], isLoading: false);
-    await _syncReminders();
+    final nextItems = [
+      for (final item in state.items)
+        if (item.id == id) updated else item,
+    ];
+    state = state.copyWith(items: nextItems, isLoading: false);
+    await _syncReminders(items: nextItems);
   }
 
   Future<void> refreshRemindersFromSettings() async {
-    await _syncReminders();
+    await _syncReminders(items: state.items);
   }
 
   /// 把计划列表和用户通知设置一起交给提醒服务同步。
-  Future<void> _syncReminders() async {
+  Future<void> _syncReminders({List<PlanItem>? items}) async {
     final profile = await _settingsRepository.loadProfile();
-    final items = await _repository.listTimeline(AppClock.today);
     await _reminderService.syncPlanReminders(
-      items: items,
+      items: items ?? await _repository.listTimeline(AppClock.today),
       notificationsEnabled: profile.notificationsEnabled,
       quietHoursEnabled: profile.quietHoursEnabled,
       quietHoursStart: profile.quietHoursStart,
@@ -175,9 +177,53 @@ class PlanController extends Notifier<PlanState> {
 
   Future<void> _syncRemindersSafely() async {
     try {
-      await _syncReminders();
+      await _syncReminders(items: state.items);
     } catch (_) {
       // 初始化提醒失败不阻塞页面主流程。
     }
+  }
+
+  Future<void> _bootstrap(DateTime date) async {
+    await _reloadTimelineSafely(date);
+    await _syncRemindersSafely();
+  }
+
+  List<PlanItem> _upsertItem(List<PlanItem> items, PlanItem nextItem) {
+    final next = [
+      for (final item in items)
+        if (item.id == nextItem.id) nextItem else item,
+    ];
+    if (!next.any((item) => item.id == nextItem.id)) {
+      next.add(nextItem);
+    }
+    next.sort(
+      (left, right) => left.scheduledTime.compareTo(right.scheduledTime),
+    );
+    return next;
+  }
+
+  List<PlanItem> _replaceTimelineItem(List<PlanItem> items, PlanItem nextItem) {
+    final currentDate = state.date;
+    final visibleOnCurrentTimeline = !nextItem.scheduledTime.isBefore(
+      currentDate,
+    );
+    final next = <PlanItem>[];
+    for (final item in items) {
+      if (item.id != nextItem.id) {
+        next.add(item);
+        continue;
+      }
+      if (visibleOnCurrentTimeline) {
+        next.add(nextItem);
+      }
+    }
+    if (visibleOnCurrentTimeline &&
+        !next.any((item) => item.id == nextItem.id)) {
+      next.add(nextItem);
+    }
+    next.sort(
+      (left, right) => left.scheduledTime.compareTo(right.scheduledTime),
+    );
+    return next;
   }
 }

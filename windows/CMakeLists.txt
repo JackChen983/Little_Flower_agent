@@ -32,6 +32,13 @@ set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
 
+# flutter_tts 的 Windows 插件需要 nuget.exe 下载 C++/WinRT 依赖。
+# 优先使用项目本地工具，避免要求电脑全局 PATH 必须配置 NuGet。
+set(PROJECT_NUGET_EXE "${CMAKE_CURRENT_SOURCE_DIR}/../.tools/nuget/nuget.exe")
+if(EXISTS "${PROJECT_NUGET_EXE}")
+  set(NUGET_EXE "${PROJECT_NUGET_EXE}" CACHE FILEPATH "Project local NuGet executable" FORCE)
+endif()
+
 # Compilation settings that should be applied to most targets.
 #
 # Be cautious about adding new options here, as plugins use this function by
@@ -39,7 +46,7 @@ add_definitions(-DUNICODE -D_UNICODE)
 # of modifying this function.
 function(APPLY_STANDARD_SETTINGS TARGET)
   target_compile_features(${TARGET} PUBLIC cxx_std_17)
-  target_compile_options(${TARGET} PRIVATE /W4 /WX /wd"4100")
+  target_compile_options(${TARGET} PRIVATE /W4 /WX /wd"4100" /utf-8)
   target_compile_options(${TARGET} PRIVATE /EHsc)
   target_compile_definitions(${TARGET} PRIVATE "_HAS_EXCEPTIONS=0")
   target_compile_definitions(${TARGET} PRIVATE "$<$<CONFIG:Debug>:_DEBUG>")

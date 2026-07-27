@@ -1,4 +1,4 @@
-/// 聊天输入栏组件：负责文本输入、模式切换和发送动作。
+// 聊天输入栏组件：负责文本输入、模式切换和发送动作。
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme.dart';
@@ -10,11 +10,15 @@ class ChatInputBar extends StatefulWidget {
     required this.mode,
     required this.isBusy,
     required this.onSend,
+    this.compact = false,
+    this.keyboardVisible = false,
   });
 
   final ChatMode mode;
   final bool isBusy;
   final ValueChanged<String> onSend;
+  final bool compact;
+  final bool keyboardVisible;
 
   @override
   State<ChatInputBar> createState() => _ChatInputBarState();
@@ -53,20 +57,34 @@ class _ChatInputBarState extends State<ChatInputBar> {
   Widget build(BuildContext context) {
     final canSend = _controller.text.trim().isNotEmpty && !widget.isBusy;
     final palette = AppTheme.colorsOf(context);
-    final showStarters = _controller.text.trim().isEmpty && !widget.isBusy;
+    final showStarters =
+        _controller.text.trim().isEmpty &&
+        !widget.isBusy &&
+        !widget.keyboardVisible;
     final modeIcon = switch (widget.mode) {
       ChatMode.normal => Icons.favorite_border_rounded,
       ChatMode.diary => Icons.menu_book_rounded,
       ChatMode.plan => Icons.event_note_rounded,
     };
+    final modeLabel = switch (widget.mode) {
+      ChatMode.normal => '聊聊',
+      ChatMode.diary => '记录',
+      ChatMode.plan => '计划',
+    };
+    final shellRadius = widget.keyboardVisible ? 22.0 : 28.0;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+        widget.compact ? 12 : 16,
+        widget.keyboardVisible ? 4 : (widget.compact ? 6 : 10),
+        widget.compact ? 12 : 16,
+        widget.keyboardVisible ? 6 : (widget.compact ? 8 : 16),
+      ),
       decoration: BoxDecoration(
         color: palette.background,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 12,
             offset: const Offset(0, -4),
           ),
@@ -75,89 +93,147 @@ class _ChatInputBarState extends State<ChatInputBar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(modeIcon, size: 16, color: palette.textPrimary),
-                    const SizedBox(width: 6),
-                    Text(
-                      widget.mode.label,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                  ],
-                ),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            padding: EdgeInsets.fromLTRB(
+              widget.compact ? 10 : 12,
+              widget.compact ? 8 : 10,
+              widget.compact ? 10 : 12,
+              widget.compact ? 8 : 10,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(shellRadius),
+              border: Border.all(
+                color: canSend
+                    ? palette.primary.withValues(alpha: 0.24)
+                    : palette.textPrimary.withValues(alpha: 0.08),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  widget.isBusy ? '正在回复，先别着急，马上就好。' : widget.mode.tone,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: palette.textPrimary.withOpacity(0.62),
-                      ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.035),
+                  blurRadius: widget.keyboardVisible ? 10 : 16,
+                  offset: const Offset(0, 4),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  focusNode: _focusNode,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _submit(),
-                  enabled: !widget.isBusy,
-                  decoration: InputDecoration(
-                    hintText: widget.mode.hint,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    prefixIcon: Icon(modeIcon, size: 18),
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Container(
+                  width: widget.compact ? 34 : 38,
+                  height: widget.compact ? 34 : 38,
+                  decoration: BoxDecoration(
+                    color: palette.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Icon(
+                    modeIcon,
+                    size: widget.compact ? 17 : 18,
+                    color: palette.primary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              IconButton.filled(
-                onPressed: canSend ? _submit : null,
-                icon: widget.isBusy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.arrow_upward_rounded),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: widget.compact ? 3 : 4,
+                    textInputAction: TextInputAction.send,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _submit(),
+                    enabled: !widget.isBusy,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      height: 1.35,
+                      fontSize: widget.compact ? 15 : null,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      filled: false,
+                      hintText: widget.keyboardVisible
+                          ? widget.mode.hint
+                          : '输入消息，$modeLabel一下',
+                      hintStyle: Theme.of(context).textTheme.bodyLarge
+                          ?.copyWith(
+                            color: palette.textPrimary.withValues(alpha: 0.38),
+                            fontSize: widget.compact ? 15 : null,
+                          ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 0,
+                        vertical: widget.compact ? 9 : 11,
+                      ),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: widget.compact ? 38 : 42,
+                  height: widget.compact ? 38 : 42,
+                  decoration: BoxDecoration(
+                    color: canSend
+                        ? palette.primary
+                        : palette.background.withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    onPressed: canSend ? _submit : null,
+                    icon: widget.isBusy
+                        ? SizedBox(
+                            width: widget.compact ? 16 : 18,
+                            height: widget.compact ? 16 : 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                canSend ? Colors.white : palette.textPrimary,
+                              ),
+                            ),
+                          )
+                        : Icon(
+                            Icons.arrow_upward_rounded,
+                            size: widget.compact ? 18 : 20,
+                            color: canSend
+                                ? Colors.white
+                                : palette.textPrimary.withValues(alpha: 0.34),
+                          ),
+                  ),
+                ),
+              ],
+            ),
           ),
           if (showStarters) ...[
-            const SizedBox(height: 10),
+            SizedBox(height: widget.compact ? 8 : 10),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (var i = 0; i < widget.mode.starters.length; i++) ...[
+                  for (
+                    var i = 0;
+                    i <
+                        (widget.compact
+                            ? widget.mode.starters.take(3).length
+                            : widget.mode.starters.length);
+                    i++
+                  ) ...[
                     _StarterChip(
-                      label: widget.mode.starters[i],
+                      label: widget.compact
+                          ? widget.mode.starters.take(3).elementAt(i)
+                          : widget.mode.starters[i],
+                      compact: widget.compact,
                       onTap: () => _applyStarter(widget.mode.starters[i]),
                     ),
-                    if (i != widget.mode.starters.length - 1)
+                    if (i !=
+                        (widget.compact
+                                ? widget.mode.starters.take(3).length
+                                : widget.mode.starters.length) -
+                            1)
                       const SizedBox(width: 8),
                   ],
                 ],
@@ -173,10 +249,12 @@ class _ChatInputBarState extends State<ChatInputBar> {
 class _StarterChip extends StatelessWidget {
   const _StarterChip({
     required this.label,
+    required this.compact,
     required this.onTap,
   });
 
   final String label;
+  final bool compact;
   final VoidCallback onTap;
 
   @override
@@ -186,19 +264,24 @@ class _StarterChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(999),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 10 : 12,
+          vertical: compact ? 7 : 8,
+        ),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Colors.white.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: palette.textPrimary.withOpacity(0.08),
+            color: palette.textPrimary.withValues(alpha: 0.06),
           ),
         ),
         child: Text(
           label,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+            fontWeight: FontWeight.w600,
+            fontSize: compact ? 11.5 : null,
+            color: palette.textPrimary.withValues(alpha: 0.82),
+          ),
         ),
       ),
     );

@@ -37,7 +37,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 copy .env.example .env
-python -m uvicorn main:app --host 127.0.0.1 --port 8001
+python -m uvicorn main:app --host 0.0.0.0 --port 8001
 ```
 
 首次安装依赖后，如果你想手动执行正式迁移，也可以运行：
@@ -48,14 +48,16 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8001
 
 打开：
 
-- Swagger: `http://127.0.0.1:8001/docs`
-- 健康检查: `http://127.0.0.1:8001/healthz`
+- Swagger: `http://192.168.1.19:8001/docs`
+- 健康检查: `http://192.168.1.19:8001/healthz`
 
 如果你在 Windows + PowerShell 下使用 `--reload` 时看到“启动完成后立刻退出”，先用上面的非热重载命令确认服务是否能稳定运行。确认没问题后，再尝试：
 
 ```bash
-python -m uvicorn main:app --reload --host 127.0.0.1 --port 8001 --log-level debug
+python -m uvicorn main:app --reload --host 0.0.0.0 --port 8001 --log-level debug
 ```
+
+如果前端 APK 要装到手机真机上，请让手机和电脑连同一个 Wi-Fi，并把 App 里的接口地址改成电脑的局域网 IP，例如 `http://192.168.1.19:8001`。`localhost` 和 `127.0.0.1` 只会指向当前设备自己。
 
 ## 数据库说明
 

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/chat/ui/chat_page.dart';
+import '../features/companion/ui/companion_talk_page.dart';
 import '../features/diary/ui/diary_page.dart';
 import '../features/plan/ui/plan_page.dart';
 import '../features/settings/ui/settings_page.dart';
@@ -22,6 +23,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/chat',
                 builder: (context, state) => const ChatPage(),
+              ),
+              GoRoute(
+                path: '/companion',
+                builder: (context, state) => const CompanionTalkPage(),
               ),
             ],
           ),

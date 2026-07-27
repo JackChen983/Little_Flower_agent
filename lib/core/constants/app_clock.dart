@@ -1,4 +1,4 @@
-/// 应用时钟工具：统一处理“今天”和常用相对日期，避免页面里散落手写日期。
+// 应用时钟工具：统一处理“今天”和常用相对日期，避免页面里散落手写日期。
 class AppClock {
   static DateTime get now => DateTime.now();
 

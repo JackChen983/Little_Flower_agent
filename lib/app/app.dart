@@ -16,7 +16,7 @@ class CompanionApp extends ConsumerWidget {
     final style = AppThemeStyle.fromKey(profile?.themeStyleKey);
 
     return MaterialApp.router(
-      title: '智能陪伴',
+      title: '晚风',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme(style),
       routerConfig: router,

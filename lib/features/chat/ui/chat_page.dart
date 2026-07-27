@@ -1,4 +1,4 @@
-/// 聊天主页面：承载会话切换、消息流、快捷操作和输入区。
+// 聊天主页面：承载会话切换、消息流、快捷操作和输入区。
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,7 +8,6 @@ import '../../../core/constants/app_clock.dart';
 import '../../../core/utils/date_labels.dart';
 import '../../plan/application/plan_controller.dart';
 import '../../settings/application/settings_provider.dart';
-import '../../settings/domain/settings_overview.dart';
 import '../application/chat_controller.dart';
 import '../domain/chat_mode.dart';
 import '../domain/chat_session.dart';
@@ -26,6 +25,9 @@ class ChatPage extends ConsumerStatefulWidget {
 
 class _ChatPageState extends ConsumerState<ChatPage> {
   final _scrollController = ScrollController();
+  bool _overviewExpanded = false;
+  String? _lastAutoScrolledSessionId;
+  int _lastAutoScrolledMessageCount = -1;
 
   @override
   void dispose() {
@@ -35,12 +37,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   @override
   Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    final isCompactLayout =
+        mediaQuery.size.height < 820 || mediaQuery.size.width < 390;
+    final keyboardVisible = mediaQuery.viewInsets.bottom > 0;
     final palette = AppTheme.colorsOf(context);
     final chatState = ref.watch(chatControllerProvider);
     final profile = ref.watch(companionProfileProvider);
-    final settings = ref.watch(settingsControllerProvider).valueOrNull;
     final companionName = profile?.companionName ?? '晚风';
-    final replyStatus = chatState.isResponding ? '正在回复' : '已准备好';
     final currentSession = chatState.sessions.firstWhere(
       (session) => session.id == chatState.currentSessionId,
       orElse: () => ChatSessionSummary(
@@ -51,54 +55,57 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         messageCount: 1,
       ),
     );
-    final memoryPreview = [...?settings?.memories]
-      ..sort((a, b) {
-        if (a.isPinned != b.isPinned) {
-          return a.isPinned ? -1 : 1;
-        }
-        return a.id.compareTo(b.id);
-      });
-    final activeMemories = memoryPreview.where((memory) => memory.useInReply).take(2).toList();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) {
-        return;
-      }
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-      );
-    });
+    final sessionChanged =
+        _lastAutoScrolledSessionId != chatState.currentSessionId;
+    final messageCountChanged =
+        _lastAutoScrolledMessageCount != chatState.messages.length;
+    if (sessionChanged || messageCountChanged) {
+      _lastAutoScrolledSessionId = chatState.currentSessionId;
+      _lastAutoScrolledMessageCount = chatState.messages.length;
+      _scheduleScrollToLatest(jumpToBottom: sessionChanged);
+    }
 
     return SafeArea(
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+            padding: EdgeInsets.fromLTRB(
+              isCompactLayout ? 16 : 20,
+              isCompactLayout ? 8 : 12,
+              isCompactLayout ? 16 : 20,
+              isCompactLayout ? 6 : 10,
+            ),
             child: Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: isCompactLayout ? 40 : 44,
+                  height: isCompactLayout ? 40 : 44,
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(
+                      isCompactLayout ? 14 : 16,
+                    ),
                   ),
-                  child: Icon(Icons.waving_hand_rounded, color: palette.primary),
+                  child: Icon(
+                    Icons.waving_hand_rounded,
+                    color: palette.primary,
+                  ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: isCompactLayout ? 10 : 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         companionName,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                        style:
+                            (isCompactLayout
+                                    ? Theme.of(context).textTheme.titleSmall
+                                    : Theme.of(context).textTheme.titleMedium)
+                                ?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Row(
                         children: [
                           Expanded(
@@ -106,22 +113,34 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                               currentSession.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: palette.textPrimary.withOpacity(0.7),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: palette.textPrimary.withValues(
+                                      alpha: 0.7,
+                                    ),
                                   ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          _StatusBadge(
-                            label: replyStatus,
-                            highlighted: chatState.isResponding,
-                          ),
+                          if (chatState.isResponding) ...[
+                            const SizedBox(width: 8),
+                            const _StatusBadge(
+                              label: '正在回复',
+                              highlighted: true,
+                            ),
+                          ],
                         ],
                       ),
                     ],
                   ),
                 ),
                 IconButton(
+                  visualDensity: isCompactLayout ? VisualDensity.compact : null,
+                  onPressed: () => context.push('/companion'),
+                  tooltip: '自由对话',
+                  icon: const Icon(Icons.graphic_eq_rounded),
+                ),
+                IconButton(
+                  visualDensity: isCompactLayout ? VisualDensity.compact : null,
                   onPressed: _showSessionSheet,
                   tooltip: '聊天会话',
                   icon: const Icon(Icons.history_rounded),
@@ -130,13 +149,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   onSelected: (action) async {
                     switch (action) {
                       case _ChatMenuAction.diary:
-                        ref.read(chatControllerProvider.notifier).selectMode(ChatMode.diary);
+                        ref
+                            .read(chatControllerProvider.notifier)
+                            .selectMode(ChatMode.diary);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('已切到记录今天模式')),
                         );
                         break;
                       case _ChatMenuAction.plan:
-                        ref.read(chatControllerProvider.notifier).selectMode(ChatMode.plan);
+                        ref
+                            .read(chatControllerProvider.notifier)
+                            .selectMode(ChatMode.plan);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('已切到计划模式')),
                         );
@@ -165,28 +188,45 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: _ConversationOverviewCard(
-              session: currentSession,
-              currentMode: chatState.mode,
-              latestTopic: _latestUserTopic(chatState.messages),
-              memories: activeMemories,
-              isResponding: chatState.isResponding,
+          if (!keyboardVisible)
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, isCompactLayout ? 4 : 8),
+              child: _ConversationOverviewCard(
+                session: currentSession,
+                currentMode: chatState.mode,
+                latestTopic: _latestUserTopic(chatState.messages),
+                isResponding: chatState.isResponding,
+                compact: isCompactLayout,
+                expanded: _overviewExpanded,
+                onToggleExpanded: () {
+                  setState(() {
+                    _overviewExpanded = !_overviewExpanded;
+                  });
+                },
+              ),
             ),
-          ),
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                keyboardVisible ? 0 : (isCompactLayout ? 4 : 8),
+                16,
+                keyboardVisible ? 8 : 16,
+              ),
               itemBuilder: (context, index) {
                 final message = chatState.messages[index];
-                final previous = index > 0 ? chatState.messages[index - 1] : null;
+                final previous = index > 0
+                    ? chatState.messages[index - 1]
+                    : null;
                 final showDateDivider =
                     previous == null || !isSameDay(previous.time, message.time);
 
                 return Padding(
-                  padding: EdgeInsets.only(top: showDateDivider ? 6 : 0, bottom: 12),
+                  padding: EdgeInsets.only(
+                    top: showDateDivider ? 6 : 0,
+                    bottom: 12,
+                  ),
                   child: Column(
                     children: [
                       if (showDateDivider) ...[
@@ -196,14 +236,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       ChatBubble(
                         message: message,
                         timeLabel: _messageTimeLabel(message.time),
-                        onLongPress: message.content.trim().isEmpty ||
+                        onLongPress:
+                            message.content.trim().isEmpty ||
                                 message.status == MessageStatus.streaming
                             ? null
                             : () {
                                 _showMessageActions(message);
                               },
-                        onAcceptPlan: message.planCard == null
-                            || message.planCard!.accepted
+                        onAcceptPlan:
+                            message.planCard == null ||
+                                message.planCard!.accepted
                             ? null
                             : () async {
                                 try {
@@ -228,12 +270,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                   );
                                 }
                               },
-                        onAdjustPlan: message.planCard == null
-                            || message.planCard!.accepted
+                        onAdjustPlan:
+                            message.planCard == null ||
+                                message.planCard!.accepted
                             ? null
                             : () async {
                                 final updatedPlanCard =
-                                    await _showPlanCardEditor(message.planCard!);
+                                    await _showPlanCardEditor(
+                                      message.planCard!,
+                                    );
                                 if (updatedPlanCard == null || !mounted) {
                                   return;
                                 }
@@ -247,7 +292,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                   return;
                                 }
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('这张计划卡已经按你的想法改好了')),
+                                  const SnackBar(
+                                    content: Text('这张计划卡已经按你的想法改好了'),
+                                  ),
                                 );
                               },
                       ),
@@ -258,21 +305,26 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               itemCount: chatState.messages.length,
             ),
           ),
-          if (chatState.isResponding)
+          if (chatState.isResponding && !keyboardVisible)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: _ReplyingBanner(),
             ),
-          QuickActionBar(
-            selectedMode: chatState.mode,
-            onModeSelected: (mode) {
-              ref.read(chatControllerProvider.notifier).selectMode(mode);
-            },
-          ),
-          const SizedBox(height: 10),
+          if (!keyboardVisible) ...[
+            QuickActionBar(
+              selectedMode: chatState.mode,
+              compact: isCompactLayout,
+              onModeSelected: (mode) {
+                ref.read(chatControllerProvider.notifier).selectMode(mode);
+              },
+            ),
+            SizedBox(height: isCompactLayout ? 6 : 10),
+          ],
           ChatInputBar(
             mode: chatState.mode,
             isBusy: chatState.isResponding,
+            compact: isCompactLayout,
+            keyboardVisible: keyboardVisible,
             onSend: (text) {
               ref.read(chatControllerProvider.notifier).sendMessage(text);
             },
@@ -280,6 +332,24 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         ],
       ),
     );
+  }
+
+  void _scheduleScrollToLatest({bool jumpToBottom = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) {
+        return;
+      }
+      final targetOffset = _scrollController.position.maxScrollExtent;
+      if (jumpToBottom) {
+        _scrollController.jumpTo(targetOffset);
+        return;
+      }
+      _scrollController.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   Future<void> _showMessageActions(Message message) async {
@@ -305,7 +375,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     width: 42,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: palette.textPrimary.withOpacity(0.16),
+                      color: palette.textPrimary.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -314,8 +384,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 Text(
                   message.isUser ? '这句话想怎么用？' : '这段陪伴想怎么处理？',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -323,28 +393,33 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: palette.textPrimary.withOpacity(0.68),
-                        height: 1.4,
-                      ),
+                    color: palette.textPrimary.withValues(alpha: 0.68),
+                    height: 1.4,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 _MessageActionTile(
                   icon: Icons.bookmark_add_outlined,
                   title: '保存为记忆',
                   subtitle: '提炼成长期可用的偏好或观察',
-                  onTap: () => Navigator.of(bottomSheetContext).pop(_MessageAction.memory),
+                  onTap: () => Navigator.of(
+                    bottomSheetContext,
+                  ).pop(_MessageAction.memory),
                 ),
                 _MessageActionTile(
                   icon: Icons.menu_book_outlined,
                   title: '送去日记',
                   subtitle: '留作这一天的整理线索',
-                  onTap: () => Navigator.of(bottomSheetContext).pop(_MessageAction.diary),
+                  onTap: () => Navigator.of(
+                    bottomSheetContext,
+                  ).pop(_MessageAction.diary),
                 ),
                 _MessageActionTile(
                   icon: Icons.event_note_outlined,
                   title: '生成计划',
                   subtitle: '把这句话拆成一张计划卡',
-                  onTap: () => Navigator.of(bottomSheetContext).pop(_MessageAction.plan),
+                  onTap: () =>
+                      Navigator.of(bottomSheetContext).pop(_MessageAction.plan),
                 ),
               ],
             ),
@@ -370,39 +445,41 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.created ? '已存成一条记忆' : '这条记忆已经存在了'),
-          ),
+          SnackBar(content: Text(result.created ? '已存成一条记忆' : '这条记忆已经存在了')),
         );
         break;
       case _MessageAction.diary:
         try {
-          await ref.read(chatControllerProvider.notifier).addMessageToDiary(message);
+          await ref
+              .read(chatControllerProvider.notifier)
+              .addMessageToDiary(message);
         } catch (error) {
           if (!mounted) {
             return;
           }
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$error')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('$error')));
         }
         break;
       case _MessageAction.plan:
         try {
-          await ref.read(chatControllerProvider.notifier).generatePlanFromMessage(message);
+          await ref
+              .read(chatControllerProvider.notifier)
+              .generatePlanFromMessage(message);
           if (!mounted) {
             return;
           }
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('已经帮你生成一张计划卡')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('已经帮你生成一张计划卡')));
         } catch (error) {
           if (!mounted) {
             return;
           }
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$error')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('$error')));
         }
         break;
     }
@@ -455,7 +532,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         _EditablePlanTaskDraft(
           id: 'task_$index',
           title: planCard.tasks[index].title,
-          scheduledTime: _parsePlanTaskTimeLabel(planCard.tasks[index].timeLabel),
+          scheduledTime: _parsePlanTaskTimeLabel(
+            planCard.tasks[index].timeLabel,
+          ),
         ),
     ];
     String? errorText;
@@ -551,7 +630,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 return;
               }
 
-              Navigator.of(bottomSheetContext).pop(
+              if (!context.mounted) {
+                return;
+              }
+              Navigator.of(context).pop(
                 PlanCardData(
                   title: title,
                   subtitle: subtitle.isEmpty ? '我按你的调整更新了一版。' : subtitle,
@@ -586,7 +668,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                             width: 40,
                             height: 4,
                             decoration: BoxDecoration(
-                              color: palette.textPrimary.withOpacity(0.15),
+                              color: palette.textPrimary.withValues(
+                                alpha: 0.15,
+                              ),
                               borderRadius: BorderRadius.circular(999),
                             ),
                           ),
@@ -594,15 +678,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         const SizedBox(height: 16),
                         Text(
                           '调整计划卡',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           '把步骤改得更像你真的愿意去做的样子。',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: palette.textPrimary.withOpacity(0.66),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: palette.textPrimary.withValues(
+                                  alpha: 0.66,
+                                ),
                               ),
                         ),
                         const SizedBox(height: 14),
@@ -636,9 +722,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                             Expanded(
                               child: Text(
                                 '执行步骤',
-                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                             ),
                             TextButton.icon(
@@ -649,7 +734,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        for (var index = 0; index < taskDrafts.length; index++) ...[
+                        for (
+                          var index = 0;
+                          index < taskDrafts.length;
+                          index++
+                        ) ...[
                           KeyedSubtree(
                             key: ValueKey(taskDrafts[index].id),
                             child: _PlanTaskEditorCard(
@@ -675,13 +764,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                     },
                             ),
                           ),
-                          if (index != taskDrafts.length - 1) const SizedBox(height: 10),
+                          if (index != taskDrafts.length - 1)
+                            const SizedBox(height: 10),
                         ],
                         if (errorText != null) ...[
                           const SizedBox(height: 12),
                           Text(
                             errorText!,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
                                   color: Theme.of(context).colorScheme.error,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -692,7 +783,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                           children: [
                             Expanded(
                               child: OutlinedButton(
-                                onPressed: () => Navigator.of(bottomSheetContext).pop(),
+                                onPressed: () {
+                                  FocusScope.of(context).unfocus();
+                                  if (context.mounted) {
+                                    Navigator.of(context).pop();
+                                  }
+                                },
                                 child: const Text('取消'),
                               ),
                             ),
@@ -738,7 +834,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
               decoration: BoxDecoration(
                 color: palette.surface,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
               ),
               child: SafeArea(
                 top: false,
@@ -751,7 +849,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         width: 42,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: palette.textPrimary.withOpacity(0.16),
+                          color: palette.textPrimary.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(999),
                         ),
                       ),
@@ -762,9 +860,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         Expanded(
                           child: Text(
                             '聊天会话',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
                         IconButton(
@@ -772,7 +869,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                             await ref
                                 .read(chatControllerProvider.notifier)
                                 .clearCurrentSession();
-                            if (!mounted) {
+                            if (!mounted ||
+                                !context.mounted ||
+                                !bottomSheetContext.mounted) {
                               return;
                             }
                             Navigator.of(bottomSheetContext).pop();
@@ -785,8 +884,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         ),
                         FilledButton.tonalIcon(
                           onPressed: () async {
-                            await ref.read(chatControllerProvider.notifier).createSession();
-                            if (!mounted) {
+                            await ref
+                                .read(chatControllerProvider.notifier)
+                                .createSession();
+                            if (!mounted || !bottomSheetContext.mounted) {
                               return;
                             }
                             Navigator.of(bottomSheetContext).pop();
@@ -815,10 +916,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _SessionStatBadge(label: '共 ${chatState.sessions.length} 个会话'),
-                        _SessionStatBadge(label: '显示 ${filteredSessions.length} 个'),
                         _SessionStatBadge(
-                          label: '当前 ${_messageCountLabel(chatState.messages.length)}',
+                          label: '共 ${chatState.sessions.length} 个会话',
+                        ),
+                        _SessionStatBadge(
+                          label: '显示 ${filteredSessions.length} 个',
+                        ),
+                        _SessionStatBadge(
+                          label:
+                              '当前 ${_messageCountLabel(chatState.messages.length)}',
                         ),
                       ],
                     ),
@@ -828,22 +934,26 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     else
                       ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxHeight: MediaQuery.of(bottomSheetContext).size.height * 0.55,
+                          maxHeight:
+                              MediaQuery.of(bottomSheetContext).size.height *
+                              0.55,
                         ),
                         child: ListView.separated(
                           shrinkWrap: true,
                           itemCount: filteredSessions.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             final session = filteredSessions[index];
                             return _ChatSessionTile(
                               session: session,
-                              selected: session.id == chatState.currentSessionId,
+                              selected:
+                                  session.id == chatState.currentSessionId,
                               onTap: () async {
                                 await ref
                                     .read(chatControllerProvider.notifier)
                                     .switchSession(session.id);
-                                if (!mounted) {
+                                if (!mounted || !bottomSheetContext.mounted) {
                                   return;
                                 }
                                 Navigator.of(bottomSheetContext).pop();
@@ -855,7 +965,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                                       await ref
                                           .read(chatControllerProvider.notifier)
                                           .deleteSession(session.id);
-                                      if (!mounted) {
+                                      if (!mounted ||
+                                          !bottomSheetContext.mounted) {
                                         return;
                                       }
                                       Navigator.of(bottomSheetContext).pop();
@@ -885,9 +996,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           content: TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(
-              labelText: '会话名称',
-            ),
+            decoration: const InputDecoration(labelText: '会话名称'),
           ),
           actions: [
             TextButton(
@@ -900,11 +1009,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 if (title.isEmpty) {
                   return;
                 }
-                await ref.read(chatControllerProvider.notifier).renameSession(
-                      sessionId: session.id,
-                      title: title,
-                    );
-                if (!mounted) {
+                await ref
+                    .read(chatControllerProvider.notifier)
+                    .renameSession(sessionId: session.id, title: title);
+                if (!mounted || !dialogContext.mounted) {
                   return;
                 }
                 Navigator.of(dialogContext).pop();
@@ -919,17 +1027,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   }
 }
 
-enum _ChatMenuAction {
-  diary,
-  plan,
-  memory,
-}
+enum _ChatMenuAction { diary, plan, memory }
 
-enum _MessageAction {
-  memory,
-  diary,
-  plan,
-}
+enum _MessageAction { memory, diary, plan }
 
 class _MessageActionTile extends StatelessWidget {
   const _MessageActionTile({
@@ -960,15 +1060,15 @@ class _MessageActionTile extends StatelessWidget {
       ),
       title: Text(
         title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
         subtitle,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: palette.textPrimary.withOpacity(0.66),
-            ),
+          color: palette.textPrimary.withValues(alpha: 0.66),
+        ),
       ),
       onTap: onTap,
     );
@@ -1009,9 +1109,9 @@ class _PlanTaskEditorCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '步骤 $index',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               if (onRemove != null)
@@ -1064,15 +1164,19 @@ class _ConversationOverviewCard extends StatelessWidget {
     required this.session,
     required this.currentMode,
     required this.latestTopic,
-    required this.memories,
     required this.isResponding,
+    this.compact = false,
+    required this.expanded,
+    required this.onToggleExpanded,
   });
 
   final ChatSessionSummary session;
   final ChatMode currentMode;
   final String latestTopic;
-  final List<CompanionMemory> memories;
   final bool isResponding;
+  final bool compact;
+  final bool expanded;
+  final VoidCallback onToggleExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -1084,113 +1188,74 @@ class _ConversationOverviewCard extends StatelessWidget {
         ? '这段聊天现在还是空的，你可以从一句很小的话开始。'
         : '最近主要围绕“$topicText”在聊，继续接着说就行。';
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '这段聊天里',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: palette.textPrimary.withOpacity(0.72),
-                      ),
+    final cardChild = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '这段聊天里',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: palette.textPrimary.withValues(alpha: 0.72),
                 ),
               ),
-              _SessionStatBadge(label: currentMode.label),
-            ],
+            ),
+            _SessionStatBadge(label: currentMode.label),
+            const SizedBox(width: 6),
+            Icon(
+              expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              size: compact ? 16 : 18,
+              color: palette.textPrimary.withValues(alpha: 0.56),
+            ),
+          ],
+        ),
+        SizedBox(height: compact ? 6 : 8),
+        Text(
+          summary,
+          maxLines: expanded ? 3 : 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            height: 1.4,
+            fontSize: compact ? 11.8 : null,
           ),
-          const SizedBox(height: 8),
-          Text(
-            summary,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  height: 1.45,
-                ),
-          ),
-          const SizedBox(height: 10),
+        ),
+        if (expanded) ...[
+          SizedBox(height: compact ? 8 : 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              _SessionStatBadge(label: _messageCountLabel(session.messageCount)),
               _SessionStatBadge(label: _sessionMetaLabel(session.updatedAt)),
               _SessionStatBadge(label: isResponding ? '回复中' : '可继续聊'),
             ],
           ),
-          if (memories.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              '回复时会参考这些记忆',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: palette.textPrimary.withOpacity(0.58),
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final memory in memories) _MemoryPreviewChip(memory: memory),
-              ],
-            ),
-          ],
         ],
-      ),
+      ],
     );
-  }
-}
 
-class _MemoryPreviewChip extends StatelessWidget {
-  const _MemoryPreviewChip({required this.memory});
-
-  final CompanionMemory memory;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppTheme.colorsOf(context);
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 300),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: palette.background,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            memory.isPinned ? Icons.push_pin_rounded : Icons.auto_awesome_rounded,
-            size: 14,
-            color: palette.textPrimary.withOpacity(0.54),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onToggleExpanded,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 12 : 16,
+            vertical: compact ? 11 : 16,
           ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              memory.summary,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.4),
-            ),
-          ),
-        ],
+          child: cardChild,
+        ),
       ),
     );
   }
 }
 
 class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({
-    required this.label,
-    required this.highlighted,
-  });
+  const _StatusBadge({required this.label, required this.highlighted});
 
   final String label;
   final bool highlighted;
@@ -1199,11 +1264,11 @@ class _StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppTheme.colorsOf(context);
     final backgroundColor = highlighted
-        ? palette.primary.withOpacity(0.16)
+        ? palette.primary.withValues(alpha: 0.16)
         : palette.background;
     final textColor = highlighted
         ? palette.primary
-        : palette.textPrimary.withOpacity(0.66);
+        : palette.textPrimary.withValues(alpha: 0.66);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1214,9 +1279,9 @@ class _StatusBadge extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: textColor,
-              fontWeight: FontWeight.w700,
-            ),
+          color: textColor,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -1250,9 +1315,9 @@ class _ReplyingBanner extends StatelessWidget {
             child: Text(
               '正在整理这次回复，会按你当前选择的模式接着聊。',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: palette.textPrimary.withOpacity(0.72),
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: palette.textPrimary.withValues(alpha: 0.72),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -1273,7 +1338,7 @@ class _ChatDateDivider extends StatelessWidget {
       children: [
         Expanded(
           child: Divider(
-            color: palette.textPrimary.withOpacity(0.08),
+            color: palette.textPrimary.withValues(alpha: 0.08),
             height: 1,
           ),
         ),
@@ -1282,14 +1347,14 @@ class _ChatDateDivider extends StatelessWidget {
           child: Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: palette.textPrimary.withOpacity(0.5),
-                  fontWeight: FontWeight.w600,
-                ),
+              color: palette.textPrimary.withValues(alpha: 0.5),
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         Expanded(
           child: Divider(
-            color: palette.textPrimary.withOpacity(0.08),
+            color: palette.textPrimary.withValues(alpha: 0.08),
             height: 1,
           ),
         ),
@@ -1338,9 +1403,9 @@ class _SessionStatBadge extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: palette.textPrimary.withOpacity(0.74),
-              fontWeight: FontWeight.w600,
-            ),
+          color: palette.textPrimary.withValues(alpha: 0.74),
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -1370,10 +1435,14 @@ class _ChatSessionTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected ? palette.primary.withOpacity(0.1) : palette.background,
+          color: selected
+              ? palette.primary.withValues(alpha: 0.1)
+              : palette.background,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? palette.primary.withOpacity(0.24) : Colors.transparent,
+            color: selected
+                ? palette.primary.withValues(alpha: 0.24)
+                : Colors.transparent,
           ),
         ),
         child: Row(
@@ -1386,22 +1455,24 @@ class _ChatSessionTile extends StatelessWidget {
                   Text(
                     session.title,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     _sessionMetaLabel(session.updatedAt),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: palette.textPrimary.withOpacity(0.56),
-                        ),
+                      color: palette.textPrimary.withValues(alpha: 0.56),
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _SessionStatBadge(label: _messageCountLabel(session.messageCount)),
+                      _SessionStatBadge(
+                        label: _messageCountLabel(session.messageCount),
+                      ),
                       if (selected) const _SessionStatBadge(label: '当前会话'),
                     ],
                   ),
@@ -1412,9 +1483,9 @@ class _ChatSessionTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: palette.textPrimary.withOpacity(0.68),
-                            height: 1.4,
-                          ),
+                        color: palette.textPrimary.withValues(alpha: 0.68),
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ],
@@ -1451,10 +1522,7 @@ class _ChatSessionTile extends StatelessWidget {
   }
 }
 
-enum _SessionMenuAction {
-  rename,
-  delete,
-}
+enum _SessionMenuAction { rename, delete }
 
 class _EditablePlanTaskDraft {
   _EditablePlanTaskDraft({

@@ -1,11 +1,11 @@
 {
-    "name": "flutter_application_1",
-    "short_name": "flutter_application_1",
+    "name": "晚风",
+    "short_name": "晚风",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "温柔的陪伴聊天应用。",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
